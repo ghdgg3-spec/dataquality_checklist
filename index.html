@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>연구용역 계약 업무구조도</title>
+<style>
+  :root{
+    --ink:#191c22;
+    --ink-soft:#5b6270;
+    --ink-faint:#8a90a0;
+    --paper:#f6f5f1;
+    --card:#ffffff;
+    --line:#e2e0d8;
+    --accent:#3d5a8a;
+    --accent-soft:#eaeef6;
+    --done:#3f7d6f;
+    --done-soft:#e4efe9;
+    --now:#c9722c;
+    --now-soft:#fbeadc;
+    --warn:#a13e3e;
+    --warn-soft:#fbeceb;
+    --wait:#9aa0ab;
+    --must:#3d5a8a;
+    --cond:#8a7526;
+    --cond-soft:#faf3df;
+    --opt:#8a90a0;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:"Pretendard","Noto Sans KR","Malgun Gothic",-apple-system,sans-serif;
+    line-height:1.55;
+  }
+
+  .shell{display:grid;grid-template-columns:340px 1fr;min-height:100vh;}
+  @media (max-width:860px){.shell{grid-template-columns:1fr;}}
+
+  /* LEFT RAIL */
+  .rail{border-right:1px solid var(--line);padding:26px 18px 60px;background:var(--paper);}
+  .eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--now);font-weight:700;margin-bottom:6px;}
+  h1{font-size:19px;margin:0 0 6px;font-weight:800;letter-spacing:-.01em;}
+  .sub{font-size:12.5px;color:var(--ink-soft);margin:0;}
+  .today{
+    display:inline-flex;align-items:center;gap:6px;margin-top:12px;
+    background:var(--now-soft);color:var(--now);border:1px solid #eccba3;
+    padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:700;
+  }
+  .today::before{content:"●";font-size:8px;}
+
+  .steplist{list-style:none;margin:22px 0 0;padding:0;position:relative;}
+  .steplist::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:2px;background:var(--line);}
+  .step{position:relative;padding:9px 34px 9px 34px;border-radius:9px;cursor:pointer;margin-bottom:2px;transition:background .12s ease;}
+  .step:hover{background:var(--card);}
+  .step.active{background:var(--accent-soft);}
+  .step-dot{position:absolute;left:6px;top:12px;width:15px;height:15px;border-radius:50%;border:2.5px solid var(--paper);z-index:1;}
+  .step.done .step-dot{background:var(--done);}
+  .step.now .step-dot{background:var(--now);box-shadow:0 0 0 4px var(--now-soft);}
+  .step.wait .step-dot{background:var(--wait);}
+  .step-num{font-size:10.5px;font-weight:800;color:var(--ink-faint);display:block;letter-spacing:.03em;}
+  .step-title{font-size:13.5px;font-weight:700;display:block;margin-top:1px;}
+  .step.active .step-title{color:var(--accent);}
+  .step-when{font-size:11px;color:var(--ink-soft);display:block;margin-top:1px;}
+  .step-prog{
+    position:absolute;right:8px;top:11px;font-size:10px;font-weight:800;color:var(--ink-faint);
+    background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;
+  }
+
+  .legend{display:flex;flex-direction:column;gap:6px;margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-soft);}
+  .legend span{display:inline-flex;align-items:center;gap:7px;}
+  .lg-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
+  .lg-dot.done{background:var(--done);}
+  .lg-dot.now{background:var(--now);}
+  .lg-dot.wait{background:var(--wait);}
+
+  .persist-box{margin-top:22px;padding:14px;border-radius:11px;background:var(--card);border:1px solid var(--line);}
+  .persist-title{font-size:12px;font-weight:800;margin:0 0 5px;}
+  .persist-desc{font-size:11px;color:var(--ink-soft);margin:0 0 10px;line-height:1.5;}
+  .persist-btn{
+    display:flex;align-items:center;justify-content:center;width:100%;
+    background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 10px;
+    font-size:12px;font-weight:700;cursor:pointer;margin-bottom:7px;
+  }
+  .persist-btn.secondary{background:var(--card);color:var(--accent);border:1px solid var(--accent);}
+  .persist-btn:last-child{margin-bottom:0;}
+
+  /* RIGHT DETAIL */
+  .stage-area{position:relative;padding:26px 30px 80px;overflow-y:auto;}
+  .placeholder{height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--ink-faint);}
+  .placeholder .big{font-size:34px;margin-bottom:10px;}
+  .placeholder p{max-width:280px;font-size:13.5px;margin:4px 0 0;}
+
+  .detail{display:none;max-width:700px;}
+  .detail.show{display:block;animation:rise .18s ease;}
+  @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  .detail-head{margin-bottom:18px;}
+  .status-pill{display:inline-block;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;margin-bottom:10px;}
+  .status-pill.done{background:var(--done-soft);color:var(--done);}
+  .status-pill.now{background:var(--now-soft);color:var(--now);}
+  .status-pill.wait{background:#eceae3;color:var(--wait);}
+  .detail h2{font-size:22px;margin:0 0 6px;font-weight:800;letter-spacing:-.01em;}
+  .detail .when{font-size:13px;color:var(--ink-soft);margin:0;}
+  .detail .lede{font-size:13.5px;color:var(--ink-soft);margin:14px 0 0;max-width:58ch;}
+
+  /* meta stats strip, mirrors the reference site's node/lane/gate counters */
+  .meta-strip{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .meta-item{display:flex;flex-direction:column;}
+  .meta-item b{font-size:17px;font-weight:800;line-height:1.1;}
+  .meta-item span{font-size:10.5px;color:var(--ink-faint);font-weight:600;margin-top:2px;}
+
+  .section{margin-top:26px;}
+  .section-title-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .section-title{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);margin:0;}
+  .section-count{font-size:11.5px;font-weight:700;color:var(--ink-faint);}
+
+  /* checklist */
+  .checklist{display:flex;flex-direction:column;gap:7px;}
+  .check-item{
+    display:flex;gap:11px;align-items:flex-start;padding:11px 12px;border-radius:9px;
+    background:var(--card);border:1px solid var(--line);transition:opacity .15s ease, background .15s ease;
+  }
+  .check-item.checked{opacity:.52;background:#fbfbf8;}
+  .check-item input[type=checkbox]{
+    appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:0 0 auto;margin-top:1px;
+    border:1.6px solid var(--ink-faint);border-radius:5px;cursor:pointer;position:relative;background:#fff;
+  }
+  .check-item input[type=checkbox]:checked{background:var(--done);border-color:var(--done);}
+  .check-item input[type=checkbox]:checked::after{
+    content:"";position:absolute;left:5px;top:1px;width:4px;height:9px;
+    border:solid #fff;border-width:0 2px 2px 0;transform:rotate(40deg);
+  }
+  .check-item .body{flex:1;min-width:0;}
+  .check-item .row1{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:3px;}
+  .check-item .doc-text{font-size:13px;font-weight:600;}
+  .check-item.checked .doc-text{text-decoration:line-through;text-decoration-color:var(--ink-faint);}
+  .badge{font-size:10px;font-weight:800;padding:2px 7px;border-radius:5px;white-space:nowrap;}
+  .badge.must{background:var(--accent-soft);color:var(--must);}
+  .badge.cond{background:var(--cond-soft);color:var(--cond);}
+  .badge.opt{background:#eceae3;color:var(--opt);}
+  .who-tag{font-size:10.5px;font-weight:700;color:var(--ink-faint);}
+  .who-tag::before{content:"· ";}
+  .check-item .note{font-size:12px;color:var(--ink-soft);margin-top:2px;}
+
+  /* doc groups split by actor, like the reference site's two-lane submission table */
+  .doc-group{margin-bottom:16px;}
+  .doc-group:last-child{margin-bottom:0;}
+  .doc-group-head{display:flex;align-items:center;gap:7px;margin-bottom:8px;}
+  .doc-group-head .lane-dot{width:7px;height:7px;border-radius:50%;}
+  .doc-group-head.agency .lane-dot{background:var(--accent);}
+  .doc-group-head.vendor .lane-dot{background:var(--now);}
+  .doc-group-head.joint .lane-dot{background:var(--ink-faint);}
+  .doc-group-head h4{font-size:12px;font-weight:800;margin:0;color:var(--ink-soft);}
+
+  .doc-group-head.custom .lane-dot{background:var(--flag,#5c5b9e);}
+  .badge.custom-badge{background:#eeecf9;color:#5c5b9e;}
+  .check-item{position:relative;}
+  .del-btn{
+    flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:none;background:transparent;
+    color:var(--ink-faint);font-size:15px;cursor:pointer;line-height:1;
+  }
+  .del-btn:hover{background:var(--warn-soft);color:var(--warn);}
+  .del-btn.inline{margin-left:auto;}
+
+  .add-row{margin-top:2px;}
+  .add-btn{
+    width:100%;padding:9px;border:1.4px dashed var(--line);border-radius:9px;background:transparent;
+    color:var(--ink-soft);font-size:12.5px;font-weight:700;cursor:pointer;
+  }
+  .add-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .add-form{
+    display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:12px;border-radius:10px;
+    background:#fbfbf8;border:1px solid var(--line);
+  }
+  .add-form input, .add-form select, .add-form textarea{
+    font-family:inherit;font-size:12.5px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;
+    background:#fff;color:var(--ink);
+  }
+  .add-form textarea{min-height:60px;resize:vertical;}
+  .add-actions{display:flex;gap:8px;}
+  .save-btn{flex:1;background:var(--done);color:#fff;border:none;border-radius:7px;padding:8px;font-size:12.5px;font-weight:700;cursor:pointer;}
+  .cancel-btn{background:transparent;border:1px solid var(--line);border-radius:7px;padding:8px 12px;font-size:12.5px;color:var(--ink-soft);cursor:pointer;}
+  .ask-card.is-custom .ask-title{display:flex;align-items:center;gap:8px;}
+
+  /* law citation chips */
+  .law-list{display:flex;flex-direction:column;gap:6px;}
+  .law-chip{
+    display:flex;align-items:baseline;gap:8px;font-size:12.5px;padding:8px 11px;border-radius:8px;
+    background:#fbfbf8;border:1px solid var(--line);
+  }
+  .law-chip::before{content:"§";font-weight:800;color:var(--accent);flex:0 0 auto;font-size:13px;}
+  .law-chip span{color:var(--ink);}
+
+  .ask-card{border:1.5px solid #eccba3;background:var(--now-soft);border-radius:11px;padding:14px 15px;margin-bottom:10px;}
+  .ask-card.warn{border-color:#e3bcbc;background:var(--warn-soft);}
+  .ask-card .ask-title{font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+  .ask-card.warn .ask-title{color:var(--warn);}
+  .ask-card:not(.warn) .ask-title{color:var(--now);}
+  .ask-card .ask-title::before{
+    content:"?";width:17px;height:17px;border-radius:50%;background:currentColor;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex:0 0 auto;
+  }
+  .ask-card.warn .ask-title::before{content:"!";}
+  .ask-card p{margin:0;font-size:12.8px;color:var(--ink);}
+
+  .examples{border:1px dashed var(--line);border-radius:10px;padding:12px 14px;background:#fbfbf8;}
+  .examples summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink-soft);list-style:none;display:flex;align-items:center;gap:6px;}
+  .examples summary::before{content:"▸";font-size:10px;color:var(--ink-faint);}
+  .examples[open] summary::before{content:"▾";}
+  .examples ol{margin:10px 0 0;padding-left:18px;font-size:12px;color:var(--ink-soft);}
+  .examples li{margin-bottom:5px;}
+  .examples .tag-ji{display:inline-block;font-size:10px;font-weight:700;color:var(--warn);background:var(--warn-soft);padding:1px 5px;border-radius:4px;margin-right:5px;}
+
+  .nav-btns{display:flex;gap:8px;margin-top:30px;}
+  .nav-btns button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:10px 12px;font-size:12.5px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;}
+  .nav-btns button:hover{border-color:var(--accent);color:var(--accent);}
+  .nav-btns button span{display:block;font-size:10.5px;color:var(--ink-faint);font-weight:600;margin-bottom:2px;}
+
+  @media (max-width:860px){
+    .stage-area{
+      position:fixed;inset:0;top:auto;height:0;padding:0;background:var(--paper);
+      border-top-left-radius:18px;border-top-right-radius:18px;box-shadow:0 -8px 30px rgba(0,0,0,.18);
+      transition:height .22s ease;overflow:hidden;z-index:20;
+    }
+    .stage-area.open{height:88vh;overflow-y:auto;padding:20px 20px 60px;}
+    .placeholder{display:none;}
+    .backdrop{display:none;position:fixed;inset:0;background:rgba(20,20,20,.35);z-index:15;}
+    .backdrop.show{display:block;}
+    .closebar{display:flex;justify-content:center;padding:6px 0 10px;position:sticky;top:0;background:var(--paper);}
+    .closebar .grip{width:38px;height:4px;border-radius:99px;background:var(--line);}
+  }
+  .closebar{display:none;}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="savedState">{}</script>
+<div class="backdrop" id="backdrop"></div>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="eyebrow">학술연구용역 계약</div>
+    <h1>업무구조도</h1>
+    <p class="sub">의료데이터 품질 인증 및 AI 신뢰성ㆍ투명성 평가 방안 마련 연구</p>
+    <div class="today">오늘 2026-08-13 · 기술협상 준비</div>
+    <p class="sub" style="margin-top:14px;font-size:11px;">구성 방식 참고: 「그 많던 조달은 어떻게 했을까」(절차·법적근거·제출서류·유의사항 구조)</p>
+    <ul class="steplist" id="steplist"></ul>
+    <div class="legend">
+      <span><i class="lg-dot done"></i>완료된 단계</span>
+      <span><i class="lg-dot now"></i>현재 · 임박</span>
+      <span><i class="lg-dot wait"></i>예정 · 대기</span>
+    </div>
+
+    <div class="persist-box">
+      <p class="persist-title">대리님께 보낼 때</p>
+      <p class="persist-desc">엑셀처럼 파일 하나로 주고받으면 돼요. 체크·메모한 내용을 그대로 담아 새 HTML로 저장한 뒤, 그 파일을 메신저로 보내면 상대방은 열자마자 이어서 볼 수 있어요.</p>
+      <button type="button" class="persist-btn" onclick="exportSnapshot()">⬇ 지금 상태로 파일 저장</button>
+    </div>
+  </aside>
+
+  <main class="stage-area" id="stageArea">
+    <div class="closebar" id="closebar"><div class="grip"></div></div>
+    <div class="placeholder" id="placeholder">
+      <div class="big">←</div>
+      <p>왼쪽 목록에서 단계를 누르면<br>서류 체크리스트·요청 사항·기안문 예시가 여기 표시됩니다</p>
+    </div>
+    <div class="detail" id="detail"></div>
+  </main>
+</div>
+
+<script>
+// snapshot the pristine page source at load time — this becomes the template we
+// re-embed the current state into when someone clicks "지금 상태로 파일 저장"
+const PRISTINE_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+// must: "must" | "cond" | "opt"   (필수 / 해당시·조건 / 선택·참고)
+const STAGES = [
+  {
+    id:"plan", num:"01", status:"done", title:"사업계획(안) 결재", when:"~2026-07-02 완료",
+    lede:"예산 배정 여부를 확인하고 사업계획을 조기에 수립합니다. 이월사업 최소화가 핵심입니다.",
+    laws:["구매·계약 매뉴얼(학술연구사업 기준)"],
+    docs:[
+      {who:"사업부서", must:"must", text:"사업계획(안)", note:"요청서와 함께 제출"},
+      {who:"사업부서", must:"must", text:"과업지시서 또는 제안요청서", note:"과업범위·산출물·일정 명시 여부 확인"},
+      {who:"사업부서", must:"must", text:"연구용역사업 보안성 자체 검토서", note:"보안성 검토 요청 결과 반영"},
+      {who:"사업부서", must:"must", text:"일상감사요청서", note:"일상감사 대상 여부 확인 후 작성"},
+      {who:"사업부서", must:"must", text:"자체점검표", note:"일상감사요청서와 함께 제출"},
+      {who:"사업부서", must:"cond", text:"긴급입찰사유서", note:"긴급입찰로 진행하는 경우에만 첨부"},
+    ],
+    asks:[
+      {type:"now", title:"계약방법을 협상계약으로 가는 이유 기록", text:"학술연구사업은 1억원 이하면 수의계약이 원칙(구매·계약 매뉴얼 기준). 협상에 의한 계약(경쟁)으로 진행한다면 그 사유를 검토메모로 남겨둬야 함."}
+    ],
+    examples:[{tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 사업계획(안) 보고"}]
+  },
+  {
+    id:"pre", num:"02", status:"done", title:"일상감사 결과통보 수령", when:"~2026-07-02 완료",
+    lede:"감사팀으로부터 일상감사 결과(승인) 문서를 수령·보관합니다.",
+    laws:["보건복지부 일상감사 실시규정"],
+    docs:[
+      {who:"감사팀→사업부서", must:"must", text:"일상감사 결과 통보(승인) 문서", note:"5천만원 경계 사업의 감사대상 여부 판단 근거로 보관"},
+    ],
+    asks:[
+      {type:"warn", title:"비밀·대외비 판단은 이 시점 이전에 끝내야", text:"연구계획 수립 시 비밀·대외비 분류 여부부터 검토해야 함. 분류되면 계약요청 시 보안성검토서·보안계획을 별도로 첨부해야 하므로 뒤늦게 발견하면 일정이 밀림(편람 기준)."}
+    ],
+    examples:[{tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 보안성 검토 요청"}]
+  },
+  {
+    id:"request", num:"03", status:"done", title:"계약 요청(계약 협조)", when:"~2026-07-02 완료",
+    lede:"사업부서가 운영지원과에 계약체결을 공식 요청합니다. 사전 단계 서류를 그대로 첨부하는 경우가 많습니다.",
+    laws:["국가계약법 제7조(계약의 방법)", "협상에 의한 계약체결기준(기획재정부 계약예규)"],
+    docs:[
+      {who:"사업부서", must:"must", text:"사업계획(안)", note:"사전 단계 결재본과 동일한지 확인"},
+      {who:"사업부서", must:"must", text:"제안요청서", note:"과업범위·산출물 목록 최종본인지 확인"},
+      {who:"사업부서", must:"must", text:"연구용역사업 보안성 자체 검토서", note:"사전 단계 서류 그대로 첨부"},
+      {who:"사업부서", must:"must", text:"일상감사요청서·자체점검표", note:"사전 단계 서류 그대로 첨부"},
+      {who:"사업부서", must:"cond", text:"긴급입찰사유서", note:"긴급입찰인 경우만 첨부"},
+      {who:"사업부서", must:"must", text:"사업계획(안) 보고 문서", note:"원장님 보고 완료본 첨부"},
+    ],
+    asks:[
+      {type:"now", title:"조달수수료 발생 여부 확인", text:"추정가격 1억원 이상이면 운영지원과가 조달청으로 계약을 요청하며, 이 경우 조달수수료가 발생함."}
+    ],
+    examples:[]
+  },
+  {
+    id:"announce", num:"04", status:"done", title:"입찰 공고", when:"~2026-08-05 완료",
+    lede:"사전규격공개 5일 → 공고 40일(협상에 의한 계약 기준)을 거쳐 제안서를 접수합니다.",
+    laws:["계약사무처리지침 제18조④(사전공개 의견 회신)"],
+    docs:[
+      {who:"사업부서→운영지원팀", must:"must", text:"사전공개 의견 검토결과 회신 공문", note:"수요부서가 사전공개 의견 검토 후 계약부서로 회신해야 함(계약사무처리지침 제18조④)"},
+      {who:"운영지원팀→사업부서", must:"must", text:"입찰조서", note:"낙찰자·입찰금액 확인"},
+    ],
+    asks:[],
+    examples:[{tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 입찰 공고"}]
+  },
+  {
+    id:"eval", num:"05", status:"done", title:"제안서 평가(기술평가)", when:"~2026-08-10 완료",
+    lede:"평가위원회(추정가격 1억원 미만 5인 이상, 감사팀 배석 무작위추출)가 제안서 마감일부터 15일 이내 평가합니다.",
+    laws:["계약사무처리지침 [별표1](위원 구성기준)", "계약사무처리지침 제23조⑤⑥(감사팀 입회 무작위추출)"],
+    docs:[
+      {who:"사업부서→평가위원", must:"must", text:"평가위원 위촉 공문", note:"사업예산 1억원 미만 기준 위원 8명 이상 충족 여부 확인"},
+      {who:"사업부서→감사팀", must:"must", text:"감사팀 배석요청 공문", note:"감사팀 배석하에 무작위추출로 평가위원 선정 절차 확인"},
+      {who:"사업부서", must:"must", text:"평가표", note:"평가위원별 점수·합계 확인"},
+      {who:"사업부서", must:"must", text:"평가위원 서약서", note:"청렴·비밀유지 서약 누락 여부 확인"},
+      {who:"사업부서", must:"must", text:"평가결과 집계표", note:"순위·총점 산정 근거 확인"},
+      {who:"사업부서→운영지원팀/조달청", must:"must", text:"기술평가 결과 관련 공문", note:"회신 기한 준수 여부 확인"},
+    ],
+    asks:[
+      {type:"warn", title:"내부연구원 회의수당 계상 불가", text:"평가위원 중 내부 소속 공무원에게는 회의수당을 계상할 수 없음 — 지출결의 전에 반드시 확인(편람 기준)."}
+    ],
+    examples:[
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술평가 계획(안) 보고"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술평가 관련 협조요청"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술평가 결과보고"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술평가 결과 회신"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술평가 수당 지급"},
+      {tag:"지출결의", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술평가 회의비 등"}
+    ]
+  },
+  {
+    id:"negotiate", num:"06", status:"now", title:"기술협상 준비 · 실시", when:"~8.20 준비 · ~8.24 협상 (진행 중)",
+    lede:"우선협상대상자와 제안내용·과업범위·산출물·일정·금액 조정사항을 협상합니다. 통보일로부터 15일 이내(10일 연장 가능).",
+    laws:["협상에 의한 계약체결기준(기획재정부 계약예규)", "보건복지부 협상에 의한 계약 제안서 평가 업무처리 규정"],
+    docs:[
+      {who:"운영지원팀", must:"must", text:"개찰조서", note:"협상대상자 순위 확인"},
+      {who:"운영지원팀", must:"must", text:"기술협상안(서식)", note:"협상 항목(범위·일정·금액 등) 사전 정리"},
+      {who:"운영지원팀", must:"must", text:"불공정사례 사전검토 확인서", note:"협상 전 공정성 이슈 사전 점검"},
+      {who:"운영지원팀", must:"opt", text:"불공정사례집", note:"협상 시 유의사항 참고용"},
+      {who:"우선협상대상자", must:"must", text:"제안서", note:"협상 기준 원본 확인"},
+      {who:"사업부서↔업체", must:"must", text:"협상안", note:"제안내용·과업범위·일정·금액 조정사항 정리"},
+      {who:"우선협상대상자", must:"must", text:"수정 산출내역서", note:"협상 결과 금액과 일치하는지 확인"},
+      {who:"사업부서", must:"must", text:"기술협상 계획(안) 보고 문서", note:"기술협상 실시 전 내부 보고"},
+      {who:"사업부서↔업체", must:"must", text:"기술협상 결과자료", note:"확정 전 최종본 여부 재확인"},
+      {who:"사업부서", must:"must", text:"기술협상 결과보고 문서", note:"기술협상 완료 후 내부 보고"},
+      {who:"사업부서→운영지원팀", must:"must", text:"기술협상 결과통보서", note:"기술협상 결과를 운영지원팀에 공문 통보"},
+      {who:"사업부서→운영지원팀", must:"must", text:"불공정사례 사전검토 확인서", note:"결과통보서와 함께 제출"},
+    ],
+    asks:[
+      {type:"warn", title:"협상 결렬 시 시나리오 미리 파악", text:"협상이 결렬되면 차순위 협상대상자와 재협상할 수 있음. 다만 확정 전 문서는 재검토가 필요하므로 일정 지연 가능성을 염두에 두어야 함."}
+    ],
+    examples:[
+      {tag:"기안", text:"개찰결과 통보 및 기술협상 실시 안내(K-CURE 임상 라이브러리 품질관리체계 수립 연구용역사업)"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술협상 계획(안) 보고"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술협상 결과보고"},
+      {tag:"지출결의", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술협상 회의비 지출"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 기술협상 결과 통보"}
+    ]
+  },
+  {
+    id:"contract", num:"07", status:"wait", title:"계약 체결", when:"예정 · 8월 하순",
+    lede:"운영지원과에서 가격협상 후 계약금액을 확정하고 계약을 체결합니다. 면세사업자 여부, 계약보증금 기준, 공동수급 여부를 먼저 확인합니다.",
+    laws:["계약사무처리지침 제12조①(계약체결 시 제출서류)", "국가계약법 시행령(공동수급표준협정서)", "제안요청서 유의사항(면세사업자 부가세 차감)"],
+    docs:[
+      {who:"사업부서", must:"must", text:"면세사업자·비영리법인 확인서", note:"면세사업자·비영리법인이면 낙찰금액에서 부가세 상당액 차감"},
+      {who:"사업부서", must:"must", text:"부가세 차감 계약금액 재확정 내역", note:"연구책임자 소속(산학협력단 등)의 비영리법인 여부에 따라 적용될 수 있음"},
+      {who:"사업부서→운영지원팀", must:"must", text:"계약보증금 기준 검토서", note:"계약금액 5,000만원(부가세포함) 경계 — 이하=지급각서 / 초과=보증보험증권"},
+      {who:"사업부서", must:"cond", text:"공동수급표준협정서(나라장터 등록)", note:"낙찰자가 공동이행방식인 경우에만 해당"},
+      {who:"조달청→운영지원팀→사업부서", must:"must", text:"계약서", note:"계약금액·기간·과업범위가 협상 결과와 일치하는지 확인"},
+      {who:"운영지원팀→사업부서", must:"must", text:"계약체결 결과 통보(문서)", note:"착수계 요청의 기산일이 되므로 접수일 기록"},
+    ],
+    asks:[
+      {type:"now", title:"저작재산권 양도조항 포함 여부", text:"표준계약서에 저작재산권 양도계약 관련 사항이 포함되어 있는지 확인 — 국민 자유이용이 바람직한 결과물이면 2차적 저작물 작성권까지 취득하도록 노력해야 함(편람 기준)."}
+    ],
+    examples:[]
+  },
+  {
+    id:"balance0", num:"08", status:"wait", title:"계약체결 결과안내 · 수수료", when:"계약 체결 직후",
+    lede:"계약체결 결과안내 공문 수신 후, 나라장터 이용수수료 납부·지출결의를 처리합니다.",
+    laws:["기존 실무 절차(내부 지침 미명시)"],
+    docs:[
+      {who:"운영지원팀→사업부서", must:"must", text:"계약체결 결과안내 공문", note:"계약 체결 직후 수신"},
+      {who:"사업부서", must:"must", text:"나라장터 이용수수료 납부 보고 문서", note:"계약체결 결과안내 수신 후 작성"},
+      {who:"사업부서", must:"must", text:"이용수수료 지출결의서", note:"나라장터 이용수수료 납부 보고 후 처리"},
+    ],
+    asks:[],
+    examples:[
+      {tag:"기안", text:"계약체결 결과안내(K-CURE 임상 라이브러리 품질관리체계 수립 연구용역)"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 나라장터 이용수수료 납부 보고"},
+      {tag:"지출결의", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 나라장터 이용수수료 지급"}
+    ]
+  },
+  {
+    id:"kickoff", num:"09", status:"wait", title:"착수", when:"계약일부터 10일 이내",
+    lede:"계약상대자가 착수계와 함께 용역공정예정표, 인력 및 장비투입계획서를 제출합니다.",
+    laws:["용역계약일반조건 제13조①(착수신고서)", "제안요청서(위탁·하도급 10% 기준)"],
+    docs:[
+      {who:"용역업체", must:"must", text:"착수계", note:"계약명·계약기간·계약금액 일치 확인"},
+      {who:"용역업체", must:"must", text:"용역책임자계", note:"연구책임자·소속·연락처 확인"},
+      {who:"용역업체", must:"must", text:"산출내역서", note:"계약금액·부가세·세부비목 합계 검산"},
+      {who:"용역업체", must:"must", text:"용역참여자 이력서", note:"제안서 참여인력과 일치 여부"},
+      {who:"용역업체", must:"must", text:"보안서약서", note:"참여인력 서명·누락 확인"},
+      {who:"용역업체", must:"must", text:"사업수행계획서", note:"제안요청서·제안서·계약서 근거로 작성"},
+      {who:"사업부서", must:"must", text:"위탁·재위탁 여부 확인서", note:"산출내역서·착수계상 위탁 항목 및 10% 기준 초과 여부 확인"},
+      {who:"용역업체→사업부서", must:"cond", text:"공동수급체 구성 또는 사전승인 서류", note:"사업금액 10% 초과 하도급 시 공동수급체 구성 또는 발주처 사전승인 필요"},
+      {who:"사업부서→용역업체", must:"must", text:"착수계 승인 통보 공문", note:"검토 완료 후 발송, 접수 기록 보관"},
+      {who:"사업부서↔업체·복지부", must:"must", text:"착수보고 일정안(참석자·장소 포함)", note:"복지부 참석 여부 사전 확인"},
+      {who:"용역업체", must:"must", text:"과업수행계획서(착수보고)", note:"목표·범위·일정·인력투입·협조요청사항 포함"},
+      {who:"사업부서", must:"must", text:"참석자명단 / 회의록", note:"주요 협의사항·요청사항 기록"},
+    ],
+    asks:[
+      {type:"now", title:"위탁·하도급 10% 기준 확인", text:"산출내역서·착수계상 위탁(하도급) 항목이 사업금액 10%를 초과하면 공동수급체 구성 또는 발주처 사전승인이 필요함 — 과거 감사 지적 항목. 산출내역서 내 위탁정산수수료도 한번 더 확인."}
+    ],
+    examples:[
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 착수계 제출(업체→의정원)"},
+      {tag:"기안", text:"K-CURE 암 임상 라이브러리 품질관리체계 수립 연구용역 착수계 승인 통보(의정원→업체)"}
+    ]
+  },
+  {
+    id:"advance", num:"10", status:"wait", title:"선금 지급", when:"청구일부터 14일 이내",
+    lede:"계약상대자의 청구에 따라 지급하되, 사업부서는 지급 전 자금배정 여부를 먼저 확인해야 합니다.",
+    laws:["계약사무처리지침 제14조(선금)", "계약사무처리지침 제13조(선금 지급 계획)", "정부 입찰·계약 집행기준 제12장(선금의 지급)"],
+    docs:[
+      {who:"용역업체", must:"must", text:"선급지급신청서", note:"개정된 별지 양식 사용"},
+      {who:"용역업체", must:"must", text:"선급지급 신청각서", note:"개정된 별지 양식 사용"},
+      {who:"용역업체", must:"must", text:"이행(선금급)보증보험증권", note:"보증금액·보증기간 확인"},
+      {who:"용역업체", must:"cond", text:"하수급인 선금지급계획서", note:"하수급인이 있는 경우만"},
+      {who:"용역업체", must:"must", text:"선금사용계획서", note:"산출내역서와 항목·금액 일치, 목적 외 사용 여부 확인"},
+      {who:"용역업체", must:"must", text:"선금전용계좌 사본", note:"해당 계약만을 위해 사용하는 전용계좌"},
+      {who:"용역업체", must:"must", text:"국세 완납증명서", note:"유효기간 확인"},
+      {who:"용역업체", must:"must", text:"지방세 완납증명서", note:"유효기간 확인"},
+      {who:"용역업체", must:"must", text:"4대보험 완납증명서", note:"유효기간 확인"},
+      {who:"용역업체", must:"must", text:"통장사본", note:"계좌·예금주 확인"},
+      {who:"용역업체", must:"must", text:"전자세금계산서 등 회계증빙", note:"공급가액·부가세·계약금액 관계 확인"},
+      {who:"사업부서", must:"must", text:"선금 지급 계획(안)", note:"지급액·비율(계약금액 50% 이내) 확인"},
+      {who:"용역업체", must:"cond", text:"선금사용명세서", note:"선금 전액 사용 시에만 제출"},
+    ],
+    asks:[
+      {type:"warn", title:"선금, 진짜 나갈 거야?", text:"선금은 계약금액의 일정 비율 '이내'에서 지급 가능한 것이지 반드시 그만큼 지급해야 하는 건 아님. 실제 필요한 적정 금액만 산정하는 것이 원칙 — 연도 내 이월 예정이면 당해연도 집행 가능액 한도로만 지급."},
+      {type:"warn", title:"개정 서식 확인 필수", text:"계약사무처리지침 제14조가 개정되어 신설된 서류가 있음. 예전 서식 그대로 받으면 반려될 수 있으니 최신 서식으로 업체에 사전 안내해야 함."}
+    ],
+    examples:[
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 연구용역 선금 신청(업체→의정원)"},
+      {tag:"기안", text:"K-CURE 암 임상 라이브러리 품질관리체계 수립 연구용역 선금 지급 계획(안) 보고"},
+      {tag:"지출결의", text:"K-CURE 암 임상 라이브러리 품질관리체계 수립 연구용역 선금 지급"}
+    ]
+  },
+  {
+    id:"perform", num:"11", status:"wait", title:"수행 · 중간보고", when:"계약기간 전체 · 1/2 시점 중간보고",
+    lede:"주간·월간보고, 자문회의와 함께 계약기간 절반 시점에 중간성과와 잔여과업 이행계획을 점검합니다.",
+    laws:["계약사무처리지침([별지 제8호서식] 계약변경 신청서)", "제안요청서(사업관리·PM 변경 사전승인)"],
+    docs:[
+      {who:"사업부서↔업체", must:"must", text:"회의자료 / 회의록", note:"회차별로 누락 없이 보관, 주요 결정사항 기록"},
+      {who:"용역업체", must:"must", text:"진도자료", note:"계획 대비 실적 확인"},
+      {who:"용역업체", must:"must", text:"주간보고 자료", note:"매주 업무수행 상황 보고 여부 확인"},
+      {who:"용역업체", must:"must", text:"월간보고 자료", note:"당월 추진사항 및 향후 추진일정 포함 여부 확인"},
+      {who:"용역업체", must:"cond", text:"수시보고 자료", note:"현안 발생 시, 요청·회신 이력을 최종 산출물 증빙으로 함께 보관"},
+      {who:"용역업체", must:"must", text:"중간보고서", note:"계약기간 1/2 시점 기준 제출"},
+      {who:"용역업체", must:"must", text:"향후 추진방향·과제·접근방법·일정 자료", note:"잔여 과업 이행계획 포함 여부 확인"},
+      {who:"사업부서", must:"must", text:"중간보고 회의록", note:"보완요청사항을 최종 결과평가 때 재확인할 수 있도록 기록"},
+      {who:"사업부서", must:"cond", text:"보완요청사항 정리 문서", note:"중간보고에서 보완 필요사항이 있는 경우"},
+      {who:"용역업체", must:"must", text:"자문회의 개최계획(제안서)", note:"제안서에 명시된 자문회의 개최계획 확인"},
+      {who:"사업부서↔업체", must:"must", text:"자문회의 자료 / 회의록", note:"일반 회의와 별도로 준비 지원 필요"},
+      {who:"사업부서→운영지원팀", must:"cond", text:"[별지 제8호서식] 계약변경 신청서", note:"과업범위·금액 등 변경 발생 시 사용"},
+      {who:"용역업체→사업부서", must:"cond", text:"PM/전담인력 변경 사전승인 요청 공문", note:"PM(책임급 이상)·전담인력 변경 시 발주기관 사전승인 필수"},
+    ],
+    asks:[
+      {type:"now", title:"계약기간 연장은 최소 20일 전", text:"과업내용 변경 등으로 완성이 어렵다고 판단되면, 최소한 계약완료 20일 전에 연장 신청을 하도록 조치해야 함."},
+      {type:"now", title:"비목 30% 이상 조정 시 승인 필요", text:"계약금액 총액 변경이 없어도, 비목별 세부항목 산출내역을 30% 이상 조정하려면 조정사유서를 제출받아 검토·승인해야 함."}
+    ],
+    examples:[
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 중간보고 계획(안)"},
+      {tag:"기안", text:"K-CURE 임상 라이브러리 품질관리체계 수립 중간보고 결과보고"},
+      {tag:"지출결의", text:"K-CURE 임상 라이브러리 품질관리체계 수립 중간보고 회의비 집행"}
+    ]
+  },
+  {
+    id:"inspect", num:"12", status:"wait", title:"종료 · 검사", when:"완료일부터 14일 이내",
+    lede:"최종산출물 사전점검 → 완료계·검수의뢰 접수 → 연구결과 평가 → 검사 → 검수결과 통보 → 인쇄본 제출 순으로 진행합니다.",
+    laws:["학술연구용역 진행 절차 6", "연구사업 관리지침 제15조(연구결과 평가)", "제안요청서(최종산출물 제출 규격)"],
+    docs:[
+      {who:"사업부서", must:"must", text:"최종산출물 목록 대조표(제안요청서 대비)", note:"요청 산출물이 실제로 나왔는지 확인(업체 선정평가와는 별개)"},
+      {who:"용역업체", must:"must", text:"요약본 / 발표자료", note:"최종보고서와 함께 제출되는지 확인"},
+      {who:"용역업체", must:"cond", text:"정의서·가이드라인·도구설계서 등 부속 산출물", note:"제안요청서에 명시된 부속 산출물만 해당"},
+      {who:"용역업체", must:"must", text:"회의자료·raw data·참고문헌", note:"연구 근거자료로 함께 보관"},
+      {who:"용역업체", must:"must", text:"검수의뢰요청 공문", note:"공문으로 접수"},
+      {who:"용역업체", must:"must", text:"연구용역 완료보고 및 납품서", note:"최종 납품물 목록 확인"},
+      {who:"용역업체", must:"must", text:"용역준공계", note:"계약 종료일·준공일 확인"},
+      {who:"용역업체", must:"must", text:"검사요청서", note:"검수 요청일 기준 14일 기한 관리"},
+      {who:"용역업체", must:"must", text:"연구비사용내역서", note:"산출내역·변경승인·선금 사용내역과 대조"},
+      {who:"용역업체", must:"must", text:"연구보고서(최종산출물)", note:"제안요청서 산출물 목록 전부 포함 여부"},
+      {who:"사업부서", must:"must", text:"연구사업 평가결과서", note:"제안서 기술평가와 별개 절차, 위원 구성은 부서 재량"},
+      {who:"사업부서→업체", must:"cond", text:"보완요청사항 문서 / 수정 최종보고서", note:"평가에서 보완사항이 나온 경우만"},
+      {who:"사업부서", must:"must", text:"검사확인서", note:"계약·제안요청서 요구사항 충족 여부 기준으로 확인"},
+      {who:"사업부서→업체", must:"must", text:"검수결과 통보 공문", note:"잔금 요청의 선행조건이므로 통보 이력 보관"},
+      {who:"용역업체", must:"opt", text:"표절검사 결과서 / 연구윤리 자가진단표", note:"내부 지침엔 명시 규정 없으나 관행상 확인하는 기관 다수"},
+      {who:"용역업체", must:"must", text:"최종보고서·요약본(인쇄본 10부)", note:"검사 완료 후 10일 이내 제출 기한 준수"},
+      {who:"용역업체", must:"must", text:"발표자료(인쇄본 10부+PPT) / USB 1본(HWP,PDF,PPT)", note:"제출규격 확인"},
+    ],
+    asks:[
+      {type:"now", title:"발간등록번호, 인쇄 전에 신청", text:"최종보고서 원고가 확정되면 인쇄 전에 유니모에서 발간등록번호를 신청해야 함(1일 이내 국가기록원 부여) — 인쇄 후에 알게 되면 재작업이 필요."}
+    ],
+    examples:[
+      {tag:"기안", text:"(R&D) BPR/ISP 컨설팅 결과보고회 계획 보고"},
+      {tag:"기안", text:"BPR/ISP 컨설팅 검수 요청의 건(업체→의정원)"},
+      {tag:"기안", text:"BPR/ISP 컨설팅 사업 검사 검수 결과보고"},
+      {tag:"기안", text:"BPR/ISP 컨설팅 사업 검사 검수 결과통보(의정원→업체)"},
+      {tag:"기안", text:"(R&D) BPR/ISP 컨설팅 연구결과 평가 계획 보고"},
+      {tag:"기안", text:"BPR/ISP 컨설팅 연구결과 평가 협조 요청(한국과학기술정보연구원)"},
+      {tag:"기안", text:"(R&D) BPR/ISP 컨설팅 연구결과 평가 결과보고"},
+      {tag:"지출결의", text:"BPR/ISP 컨설팅 연구결과 평가 자문비_계좌이체"}
+    ]
+  },
+  {
+    id:"balance", num:"13", status:"wait", title:"잔금 지급 · 종료 후", when:"청구일부터 5일 이내",
+    lede:"대가(잔금) 지급 → 집행결과(정산) 보고 → 최종결과를 원장님께 보고 → 홈페이지 게시·공시 요청.",
+    laws:["학술연구용역 진행 절차 7", "연구사업 관리지침 제17조(홈페이지 게시)", "보건복지부 공공저작물 저작권 관리 및 이용지침"],
+    docs:[
+      {who:"용역업체", must:"must", text:"대금지급신청 공문", note:"검수결과 통보 후 접수"},
+      {who:"용역업체", must:"must", text:"대금지급 신청서 및 사업비 사용실적 보고서", note:"사용실적·잔액·청구액 확인"},
+      {who:"용역업체", must:"must", text:"국세·지방세·4대보험 완납증명서", note:"지급일 기준 유효성 확인"},
+      {who:"용역업체", must:"must", text:"세금계산서", note:"잔금 금액·부가세 확인"},
+      {who:"용역업체", must:"must", text:"사업자등록증 / 통장사본", note:"계약상대자 정보와 일치, 예금주·계좌번호 확인"},
+      {who:"사업부서", must:"must", text:"검사확인서", note:"대금지급 보고 서류에 포함"},
+      {who:"용역업체", must:"must", text:"용역사업비 집행결과 보고서", note:"사업 완료 시 집행 결과 보고 여부 확인"},
+      {who:"용역업체", must:"must", text:"회계법인 정산 결과서류", note:"회계법인의 정산 결과 서류 첨부 여부 확인"},
+      {who:"용역업체", must:"must", text:"사업비 전용계좌 집행내역", note:"전용계좌 개설·운영 및 적정 집행 여부 확인"},
+      {who:"사업부서", must:"must", text:"최종결과 보고자료 / 연구보고서(최종)", note:"원장님 결재용 요약자료, 종료 단계 최종본과 동일한지 확인"},
+      {who:"사업부서→기획총괄부", must:"must", text:"최종보고서 산출물(게시용) / 연구결과 평가서", note:"공개 가능 여부(개인정보·보안 등) 사전 확인"},
+      {who:"사업부서", must:"must", text:"저작재산권 양도계약서", note:"원본은 운영지원과 기록관으로 반드시 이관"},
+    ],
+    asks:[
+      {type:"warn", title:"저작권 양도계약서, 여기서 마무리", text:"제안요청서 단계에서 명시한 저작재산권 양도 조항에 따라 별도 양도계약서를 작성하고, 원본을 운영지원과 기록관에 반드시 이관해야 함(편람 기준)."}
+    ],
+    examples:[]
+  }
+];
+
+const steplist = document.getElementById("steplist");
+const detail = document.getElementById("detail");
+const placeholder = document.getElementById("placeholder");
+const stageArea = document.getElementById("stageArea");
+const backdrop = document.getElementById("backdrop");
+const closebar = document.getElementById("closebar");
+const statusLabel = {done:"완료", now:"진행중 · 임박", wait:"예정 · 대기"};
+const mustLabel = {must:"필수", cond:"해당 시", opt:"선택·참고"};
+
+// ---- extendable content store ----
+// 나중에 새로 추가한 서류·요청사항·체크 상태는 여기 담겼다가,
+// "지금 상태로 파일 저장"을 누르면 이 페이지 안에 그대로 담겨서 새 HTML로 저장됨.
+const customDocs = {};   // { stageId: [{who,must,text,note}] }
+const customAsks = {};   // { stageId: [{type,title,text}] }
+STAGES.forEach(s => { customDocs[s.id] = []; customAsks[s.id] = []; });
+
+// checked-state store: { stageId: Set(itemKey) }  itemKey = "d0","d1"... (기본) / "c0","c1"...(직접 추가)
+const checkedState = {};
+STAGES.forEach(s => { checkedState[s.id] = new Set(); });
+
+// 이 파일을 열 때 안에 저장돼 있던 상태(직전에 누군가 "지금 상태로 파일 저장"한 내용)를 불러옴
+(function loadSavedState(){
+  try{
+    const raw = document.getElementById("savedState").textContent.trim();
+    if(!raw || raw === "{}") return;
+    const saved = JSON.parse(raw);
+    if(saved.customDocs) Object.keys(saved.customDocs).forEach(k => { if(customDocs[k]) customDocs[k] = saved.customDocs[k]; });
+    if(saved.customAsks) Object.keys(saved.customAsks).forEach(k => { if(customAsks[k]) customAsks[k] = saved.customAsks[k]; });
+    if(saved.checked) Object.keys(saved.checked).forEach(k => { if(checkedState[k]) checkedState[k] = new Set(saved.checked[k]); });
+  }catch(e){ console.warn("저장된 상태를 불러오지 못했습니다:", e); }
+})();
+
+function totalDocCount(s){ return s.docs.length + customDocs[s.id].length; }
+
+STAGES.forEach(s => {
+  const li = document.createElement("li");
+  li.className = "step " + s.status;
+  li.dataset.id = s.id;
+  li.innerHTML = `
+    <span class="step-dot"></span>
+    <span class="step-num">${s.num}</span>
+    <span class="step-title">${s.title}</span>
+    <span class="step-when">${s.when}</span>
+    <span class="step-prog" id="prog-${s.id}">0/${totalDocCount(s)}</span>
+  `;
+  li.addEventListener("click", () => selectStage(s.id));
+  steplist.appendChild(li);
+});
+
+function updateProgress(stageId){
+  const s = STAGES.find(x => x.id === stageId);
+  const n = checkedState[stageId].size;
+  const el = document.getElementById("prog-" + stageId);
+  if(el) el.textContent = `${n}/${totalDocCount(s)}`;
+}
+
+// group each stage's docs into 발주기관(사업부서·운영지원과) / 용역업체 / 공동·협의 lanes,
+// mirroring the reference site's "계약담당공무원 / 낙찰자·계약상대자" submission split
+function laneOf(who){
+  const hasAgency = /사업부서|운영지원|조달청|감사팀|평가위원|기획총괄부/.test(who);
+  const hasVendor = /용역업체|협상대상자/.test(who);
+  if(hasAgency && hasVendor) return "joint";
+  if(hasVendor) return "vendor";
+  return "agency";
+}
+const laneLabel = {agency:"발주기관 측 (사업부서·운영지원과)", vendor:"용역업체 측", joint:"공동 협의·왕복 문서"};
+
+function renderDocs(s){
+  const groups = {agency:[], vendor:[], joint:[]};
+  s.docs.forEach((d,i) => groups[laneOf(d.who)].push({...d, key:"d"+i, custom:false}));
+
+  const groupHtml = (key) => {
+    const items = groups[key];
+    if(!items.length) return "";
+    return `<div class="doc-group">
+      <div class="doc-group-head ${key}"><span class="lane-dot"></span><h4>${laneLabel[key]} · ${items.length}건</h4></div>
+      <div class="checklist">${items.map(docItemHtml).join("")}</div>
+    </div>`;
+  };
+
+  const custom = customDocs[s.id];
+  const customHtml = `<div class="doc-group">
+    <div class="doc-group-head custom"><span class="lane-dot"></span><h4>직접 추가한 항목 · ${custom.length}건</h4></div>
+    <div class="checklist" id="customDocList">
+      ${custom.map((d,i) => docItemHtml({...d, key:"c"+i, custom:true})).join("")}
+    </div>
+    ${addRowHtml("doc")}
+  </div>`;
+
+  return `<div class="section">
+    <div class="section-title-row">
+      <p class="section-title">필요 서류 체크리스트</p>
+      <span class="section-count" id="live-count"></span>
+    </div>
+    ${groupHtml("agency")}${groupHtml("vendor")}${groupHtml("joint")}
+    ${customHtml}
+  </div>`;
+}
+
+function docItemHtml(d){
+  return `
+    <label class="check-item" data-key="${d.key}">
+      <input type="checkbox" data-key="${d.key}">
+      <div class="body">
+        <div class="row1">
+          <span class="badge ${d.must}">${mustLabel[d.must]}</span>
+          <span class="doc-text">${d.text}</span>
+          <span class="who-tag">${d.who}</span>
+          ${d.custom ? `<span class="badge custom-badge">직접 추가</span>` : ``}
+        </div>
+        <div class="note">${d.note}</div>
+      </div>
+      ${d.custom ? `<button type="button" class="del-btn" data-remove-doc="${d.key.slice(1)}" title="삭제">×</button>` : ``}
+    </label>`;
+}
+
+function addRowHtml(kind){
+  const id = kind === "doc" ? "docAddForm" : "askAddForm";
+  return `
+    <div class="add-row" id="${id}Trigger">
+      <button type="button" class="add-btn" onclick="toggleAddForm('${kind}')">+ ${kind === 'doc' ? '서류' : '요청·확인사항'} 추가</button>
+    </div>
+    <div class="add-form" id="${id}" style="display:none;">
+      ${kind === "doc" ? `
+        <input type="text" id="newDocText" placeholder="서류명 (예: 산학협력단 협약서)">
+        <select id="newDocMust">
+          <option value="must">필수</option>
+          <option value="cond">해당 시</option>
+          <option value="opt">선택·참고</option>
+        </select>
+        <input type="text" id="newDocWho" placeholder="작성·제출 주체 (예: 용역업체)">
+        <input type="text" id="newDocNote" placeholder="검토포인트 · 비고">
+        <div class="add-actions">
+          <button type="button" class="save-btn" onclick="commitAddDoc()">추가하기</button>
+          <button type="button" class="cancel-btn" onclick="toggleAddForm('doc')">취소</button>
+        </div>` : `
+        <select id="newAskType">
+          <option value="now">일반 확인 (주황)</option>
+          <option value="warn">경고 · 주의 (빨강)</option>
+        </select>
+        <input type="text" id="newAskTitle" placeholder="한 줄 제목 (예: 인건비 상한 재확인)">
+        <textarea id="newAskText" placeholder="구체적인 내용을 적어주세요"></textarea>
+        <div class="add-actions">
+          <button type="button" class="save-btn" onclick="commitAddAsk()">추가하기</button>
+          <button type="button" class="cancel-btn" onclick="toggleAddForm('ask')">취소</button>
+        </div>`}
+    </div>`;
+}
+
+function toggleAddForm(kind){
+  const id = kind === "doc" ? "docAddForm" : "askAddForm";
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.style.display = el.style.display === "none" ? "flex" : "none";
+}
+
+let currentStageId = null;
+
+function commitAddDoc(){
+  const text = document.getElementById("newDocText").value.trim();
+  if(!text) return;
+  const must = document.getElementById("newDocMust").value;
+  const who = document.getElementById("newDocWho").value.trim() || "미지정";
+  const note = document.getElementById("newDocNote").value.trim() || "직접 추가한 항목";
+  customDocs[currentStageId].push({who, must, text, note});
+  selectStage(currentStageId);
+}
+
+function commitAddAsk(){
+  const title = document.getElementById("newAskTitle").value.trim();
+  const text = document.getElementById("newAskText").value.trim();
+  if(!title || !text) return;
+  const type = document.getElementById("newAskType").value;
+  customAsks[currentStageId].push({type, title, text});
+  selectStage(currentStageId);
+}
+
+function removeDoc(stageId, i){
+  customDocs[stageId].splice(i,1);
+  selectStage(stageId);
+}
+function removeAsk(stageId, i){
+  customAsks[stageId].splice(i,1);
+  selectStage(stageId);
+}
+
+function renderLaws(laws){
+  if(!laws || !laws.length) return "";
+  return `<div class="section">
+    <p class="section-title">법적 · 지침 근거</p>
+    <div class="law-list">
+      ${laws.map(l => `<div class="law-chip"><span>${l}</span></div>`).join("")}
+    </div>
+  </div>`;
+}
+
+function renderMeta(s){
+  return `<div class="meta-strip">
+    <div class="meta-item"><b>${s.docs.length}</b><span>필요 서류</span></div>
+    <div class="meta-item"><b>${s.asks.length}</b><span>요청·확인사항</span></div>
+    <div class="meta-item"><b>${s.laws ? s.laws.length : 0}</b><span>법적 근거</span></div>
+    <div class="meta-item"><b>${s.examples.length}</b><span>기안문 예시</span></div>
+  </div>`;
+}
+
+function renderAsks(asks, stageId){
+  const custom = customAsks[stageId];
+  return `<div class="section">
+    <p class="section-title">요청 · 확인해야 할 것</p>
+    ${asks.map(a => `
+      <div class="ask-card ${a.type === 'warn' ? 'warn' : ''}">
+        <div class="ask-title">${a.title}</div>
+        <p>${a.text}</p>
+      </div>`).join("")}
+    ${custom.map((a,i) => `
+      <div class="ask-card ${a.type === 'warn' ? 'warn' : ''} is-custom">
+        <div class="ask-title">${a.title}<span class="badge custom-badge">직접 추가</span>
+          <button type="button" class="del-btn inline" onclick="removeAsk('${stageId}',${i})" title="삭제">×</button>
+        </div>
+        <p>${a.text}</p>
+      </div>`).join("")}
+    ${addRowHtml("ask")}
+  </div>`;
+}
+
+function renderExamples(examples){
+  if(!examples.length) return "";
+  return `<div class="section">
+    <details class="examples">
+      <summary>실제 기안문 예시 보기 (${examples.length}건 · 다른 사업 참고용)</summary>
+      <ol>${examples.map(e => `<li><span class="tag-ji">${e.tag}</span>${e.text}</li>`).join("")}</ol>
+    </details>
+  </div>`;
+}
+
+function selectStage(id){
+  currentStageId = id;
+  const idx = STAGES.findIndex(s => s.id === id);
+  const s = STAGES[idx];
+  document.querySelectorAll(".step").forEach(el => el.classList.remove("active"));
+  document.querySelector(`.step[data-id="${id}"]`).classList.add("active");
+
+  const prev = STAGES[idx-1];
+  const next = STAGES[idx+1];
+
+  detail.innerHTML = `
+    <div class="detail-head">
+      <span class="status-pill ${s.status}">${statusLabel[s.status]}</span>
+      <h2>${s.num} · ${s.title}</h2>
+      <p class="when">${s.when}</p>
+      <p class="lede">${s.lede}</p>
+      ${renderMeta(s)}
+    </div>
+    ${renderDocs(s)}
+    ${renderLaws(s.laws)}
+    ${renderAsks(s.asks, id)}
+    ${renderExamples(s.examples)}
+    <div class="nav-btns">
+      ${prev ? `<button onclick="selectStage('${prev.id}')"><span>← 이전 단계</span>${prev.title}</button>` : `<div></div>`}
+      ${next ? `<button onclick="selectStage('${next.id}')"><span>다음 단계 →</span>${next.title}</button>` : ``}
+    </div>
+  `;
+
+  // restore checked state + bind listeners
+  const liveCount = document.getElementById("live-count");
+  function refreshLive(){ if(liveCount) liveCount.textContent = `${checkedState[id].size}/${totalDocCount(s)} 확인됨`; }
+  document.querySelectorAll('.check-item input[type=checkbox]').forEach(cb => {
+    const key = cb.dataset.key;
+    if(checkedState[id].has(key)){
+      cb.checked = true;
+      cb.closest(".check-item").classList.add("checked");
+    }
+    cb.addEventListener("change", () => {
+      if(cb.checked){ checkedState[id].add(key); cb.closest(".check-item").classList.add("checked"); }
+      else{ checkedState[id].delete(key); cb.closest(".check-item").classList.remove("checked"); }
+      updateProgress(id);
+      refreshLive();
+    });
+  });
+  document.querySelectorAll('[data-remove-doc]').forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      removeDoc(id, Number(btn.dataset.removeDoc));
+    });
+  });
+  refreshLive();
+  updateProgress(id);
+
+  placeholder.style.display = "none";
+  detail.classList.add("show");
+
+  if(window.innerWidth <= 860){
+    stageArea.classList.add("open");
+    backdrop.classList.add("show");
+  }
+}
+
+function closePanel(){
+  stageArea.classList.remove("open");
+  backdrop.classList.remove("show");
+}
+backdrop.addEventListener("click", closePanel);
+closebar.addEventListener("click", closePanel);
+
+// ---- 지금 상태를 통째로 새 HTML 파일로 저장 (엑셀 주고받듯 파일 하나로 공유) ----
+function exportSnapshot(){
+  const payload = {
+    savedAt: new Date().toISOString(),
+    customDocs, customAsks,
+    checked: Object.fromEntries(Object.entries(checkedState).map(([k,v]) => [k, Array.from(v)]))
+  };
+  const jsonText = JSON.stringify(payload).replace(/</g, "\\u003c"); // 스크립트 종료 태그 방지용 이스케이프
+
+  const output = PRISTINE_HTML.replace(
+    /<script type="application\/json" id="savedState">[\s\S]*?<\/script>/,
+    `<script type="application/json" id="savedState">${jsonText}<\/script>`
+  );
+
+  const blob = new Blob([output], {type:"text/html"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "업무구조도_" + new Date().toISOString().slice(0,10) + ".html";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+</script>
+</body>
+</html>
