@@ -185,7 +185,19 @@
   }
   .memo-box textarea{min-height:52px;resize:vertical;}
   .memo-box .add-actions{margin-bottom:0;}
-  .memo-author{font-size:11px;color:var(--ink-soft);margin:2px 0 6px;font-weight:700;}
+  .memo-preview{font-size:11.5px;color:var(--ink-soft);margin-top:4px;background:#fffaf1;border-radius:6px;padding:5px 8px;}
+  .edit-btn{
+    flex:0 0 auto;width:24px;height:24px;border-radius:6px;border:none;background:transparent;
+    color:var(--ink-faint);font-size:12px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .edit-btn:hover{background:var(--accent-soft);color:var(--accent);}
+  .doc-edit-form{
+    display:flex;flex-direction:column;gap:8px;padding:12px;background:#fbfbf8;border:1.4px solid var(--accent);
+  }
+  .doc-edit-form input, .doc-edit-form select{
+    font-family:inherit;font-size:12.5px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;
+    background:#fff;color:var(--ink);
+  }
 
   .add-row{margin-top:2px;}
   .add-btn{
@@ -277,8 +289,8 @@
     </div>
 
     <div class="persist-box">
-      <p class="persist-title">대리님께 보낼 때</p>
-      <p class="persist-desc">엑셀처럼 파일 하나로 주고받으면 돼요. 체크·메모한 내용을 그대로 담아 새 HTML로 저장한 뒤, 그 파일을 메신저로 보내면 상대방은 열자마자 이어서 볼 수 있어요.</p>
+      <p class="persist-title">다른 사람과 공유할 때</p>
+      <p class="persist-desc">이 페이지는 서버 없이 브라우저 안에서만 동작해요. 아래 버튼을 누르면 지금까지 체크·수정·메모한 내용이 담긴 새 HTML 파일이 만들어지고, 그 파일을 열면 저장 시점 그대로 이어서 볼 수 있어요. 다만 실시간 동기화는 아니에요 — 서로 수정한 내용을 맞추려면, 최신 상태로 다시 저장한 파일을 주고받아야 해요(엑셀 파일처럼).</p>
       <button type="button" class="persist-btn" onclick="exportSnapshot()">⬇ 지금 상태로 파일 저장</button>
     </div>
   </aside>
@@ -609,10 +621,14 @@ STAGES.forEach(s => { customDocs[s.id] = []; customAsks[s.id] = []; });
 const checkedState = {};
 STAGES.forEach(s => { checkedState[s.id] = new Set(); });
 
-// memo store (엑셀 셀 메모 같은 기능): { stageId: { itemKey: {author, text} } }
+// memo store (엑셀 셀 메모 같은 기능): { stageId: { itemKey: text } }
 // 서류 항목 키 = "d0".."c0"..(위와 동일), 요청·확인사항 키 = "a0","a1"...(기본) / "ac0","ac1"...(직접 추가)
 const memoState = {};
 STAGES.forEach(s => { memoState[s.id] = {}; });
+
+// 기본 제공 서류(STAGES.docs) 수정 내용: { stageId: { "d0": {who,must,text,note}, ... } }
+const docOverrides = {};
+STAGES.forEach(s => { docOverrides[s.id] = {}; });
 
 // 이 파일을 열 때 안에 저장돼 있던 상태(직전에 누군가 "지금 상태로 파일 저장"한 내용)를 불러옴
 (function loadSavedState(){
@@ -624,6 +640,7 @@ STAGES.forEach(s => { memoState[s.id] = {}; });
     if(saved.customAsks) Object.keys(saved.customAsks).forEach(k => { if(customAsks[k]) customAsks[k] = saved.customAsks[k]; });
     if(saved.checked) Object.keys(saved.checked).forEach(k => { if(checkedState[k]) checkedState[k] = new Set(saved.checked[k]); });
     if(saved.memos) Object.keys(saved.memos).forEach(k => { if(memoState[k]) memoState[k] = saved.memos[k]; });
+    if(saved.docOverrides) Object.keys(saved.docOverrides).forEach(k => { if(docOverrides[k]) docOverrides[k] = saved.docOverrides[k]; });
   }catch(e){ console.warn("저장된 상태를 불러오지 못했습니다:", e); }
 })();
 
@@ -633,19 +650,18 @@ function escapeHtml(str){
 
 function hasMemo(stageId, key){
   const m = memoState[stageId] && memoState[stageId][key];
-  return !!(m && m.text);
+  return !!m;
 }
 
 function memoWidgetHtml(stageId, key){
-  const m = (memoState[stageId] && memoState[stageId][key]) || {author:"", text:""};
+  const text = (memoState[stageId] && memoState[stageId][key]) || "";
   return `
     <div class="memo-box" id="memoBox-${key}" onclick="event.stopPropagation()">
       <div class="memo-meta">메모 남기기 · 놓친 부분이나 확인이 필요한 내용을 적어주세요</div>
-      <input type="text" id="memoAuthor-${key}" placeholder="이름 (예: 김대리)" value="${escapeHtml(m.author)}">
-      <textarea id="memoText-${key}" placeholder="메모 내용">${escapeHtml(m.text)}</textarea>
+      <textarea id="memoText-${key}" placeholder="메모 내용">${escapeHtml(text)}</textarea>
       <div class="add-actions">
         <button type="button" class="save-btn" onclick="saveMemo('${stageId}','${key}')">메모 저장</button>
-        ${m.text ? `<button type="button" class="cancel-btn" onclick="deleteMemo('${stageId}','${key}')">메모 삭제</button>` : ``}
+        ${text ? `<button type="button" class="cancel-btn" onclick="deleteMemo('${stageId}','${key}')">메모 삭제</button>` : ``}
       </div>
     </div>`;
 }
@@ -658,15 +674,45 @@ function toggleMemoBox(evt, key){
 }
 
 function saveMemo(stageId, key){
-  const author = document.getElementById("memoAuthor-" + key).value.trim();
   const text = document.getElementById("memoText-" + key).value.trim();
   if(!text){ delete memoState[stageId][key]; }
-  else{ memoState[stageId][key] = {author, text}; }
+  else{ memoState[stageId][key] = text; }
   selectStage(stageId);
 }
 
 function deleteMemo(stageId, key){
   delete memoState[stageId][key];
+  selectStage(stageId);
+}
+
+// ---- 서류 항목 직접 수정 (기본 제공 서류 포함) ----
+let editingDocKey = null;
+
+function toggleEditDoc(evt, stageId, key){
+  if(evt) evt.stopPropagation();
+  editingDocKey = (editingDocKey === key) ? null : key;
+  selectStage(stageId);
+}
+
+function commitEditDoc(evt, stageId, key){
+  if(evt) evt.stopPropagation();
+  const text = document.getElementById("editDocText-" + key).value.trim();
+  if(!text) return;
+  const must = document.getElementById("editDocMust-" + key).value;
+  const who = document.getElementById("editDocWho-" + key).value.trim() || "미지정";
+  const note = document.getElementById("editDocNote-" + key).value.trim() || "";
+  if(key[0] === "c"){
+    customDocs[stageId][Number(key.slice(1))] = {who, must, text, note};
+  }else{
+    docOverrides[stageId][key] = {who, must, text, note};
+  }
+  editingDocKey = null;
+  selectStage(stageId);
+}
+
+function cancelEditDoc(evt, stageId){
+  if(evt) evt.stopPropagation();
+  editingDocKey = null;
   selectStage(stageId);
 }
 
@@ -707,7 +753,12 @@ const laneLabel = {agency:"발주기관 측 (사업부서·운영지원과)", ve
 
 function renderDocs(s){
   const groups = {agency:[], vendor:[], joint:[]};
-  s.docs.forEach((d,i) => groups[laneOf(d.who)].push({...d, key:"d"+i, custom:false}));
+  s.docs.forEach((d,i) => {
+    const key = "d"+i;
+    const override = docOverrides[s.id][key];
+    const merged = override ? {...d, ...override} : d;
+    groups[laneOf(merged.who)].push({...merged, key, custom:false, edited: !!override});
+  });
 
   const groupHtml = (key) => {
     const items = groups[key];
@@ -739,6 +790,25 @@ function renderDocs(s){
 
 function docItemHtml(d, stageId){
   const key = d.key;
+
+  if(editingDocKey === key){
+    return `
+      <div class="check-item doc-edit-form" data-key="${key}" onclick="event.stopPropagation()">
+        <input type="text" id="editDocText-${key}" placeholder="서류명" value="${escapeHtml(d.text)}">
+        <select id="editDocMust-${key}">
+          <option value="must" ${d.must==='must'?'selected':''}>필수</option>
+          <option value="cond" ${d.must==='cond'?'selected':''}>해당 시</option>
+          <option value="opt" ${d.must==='opt'?'selected':''}>선택·참고</option>
+        </select>
+        <input type="text" id="editDocWho-${key}" placeholder="작성·제출 주체" value="${escapeHtml(d.who)}">
+        <input type="text" id="editDocNote-${key}" placeholder="검토포인트 · 비고" value="${escapeHtml(d.note)}">
+        <div class="add-actions">
+          <button type="button" class="save-btn" onclick="commitEditDoc(event,'${stageId}','${key}')">저장</button>
+          <button type="button" class="cancel-btn" onclick="cancelEditDoc(event,'${stageId}')">취소</button>
+        </div>
+      </div>`;
+  }
+
   return `
     <label class="check-item" data-key="${key}">
       <div class="check-item-row">
@@ -749,10 +819,12 @@ function docItemHtml(d, stageId){
             <span class="doc-text">${d.text}</span>
             <span class="who-tag">${d.who}</span>
             ${d.custom ? `<span class="badge custom-badge">직접 추가</span>` : ``}
+            ${d.edited ? `<span class="badge custom-badge">수정됨</span>` : ``}
           </div>
           <div class="note">${d.note}</div>
-          ${hasMemo(stageId, key) ? `<div class="memo-author">💬 ${escapeHtml(memoState[stageId][key].author || "메모")}: ${escapeHtml(memoState[stageId][key].text)}</div>` : ``}
+          ${hasMemo(stageId, key) ? `<div class="memo-preview">💬 ${escapeHtml(memoState[stageId][key])}</div>` : ``}
         </div>
+        <button type="button" class="edit-btn" onclick="toggleEditDoc(event,'${stageId}','${key}')" title="수정">✎</button>
         <button type="button" class="memo-btn ${hasMemo(stageId, key) ? 'has-memo' : ''}" onclick="toggleMemoBox(event,'${key}')" title="메모 남기기">💬</button>
         ${d.custom ? `<button type="button" class="del-btn" data-remove-doc="${key.slice(1)}" title="삭제">×</button>` : ``}
       </div>
@@ -861,7 +933,7 @@ function askCardHtml(a, key, stageId, isCustom, customIndex){
         ${isCustom ? `<button type="button" class="del-btn inline" onclick="removeAsk('${stageId}',${customIndex})" title="삭제">×</button>` : ``}
       </div>
       <p>${a.text}</p>
-      ${hasMemo(stageId, key) ? `<div class="memo-author">💬 ${escapeHtml(memoState[stageId][key].author || "메모")}: ${escapeHtml(memoState[stageId][key].text)}</div>` : ``}
+      ${hasMemo(stageId, key) ? `<div class="memo-preview">💬 ${escapeHtml(memoState[stageId][key])}</div>` : ``}
       ${memoWidgetHtml(stageId, key)}
     </div>`;
 }
@@ -887,6 +959,7 @@ function renderExamples(examples){
 }
 
 function selectStage(id){
+  if(currentStageId !== id) editingDocKey = null;
   currentStageId = id;
   const idx = STAGES.findIndex(s => s.id === id);
   const s = STAGES[idx];
@@ -960,7 +1033,7 @@ closebar.addEventListener("click", closePanel);
 function exportSnapshot(){
   const payload = {
     savedAt: new Date().toISOString(),
-    customDocs, customAsks,
+    customDocs, customAsks, docOverrides,
     checked: Object.fromEntries(Object.entries(checkedState).map(([k,v]) => [k, Array.from(v)])),
     memos: memoState
   };
