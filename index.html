@@ -318,6 +318,9 @@ const PRISTINE_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 const SUPABASE_URL = "https://gdtkwtootrfdogjqpfgv.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdkdGt3dG9vdHJmZG9nanFwZmd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY2ODIyNzcsImV4cCI6MjEwMjI1ODI3N30.DdFsaHp4kWD3WUjl9BAWCyvcbCnirUft7IqkGA-fmXE";
 const STATE_ROW_ID = "default";
+// 이 탭이 직접 저장한 내용이 실시간 이벤트로 되돌아왔을 때, "남이 바꾼 내용"으로 착각해
+// 화면을 통째로 다시 그리지 않도록 구분하는 식별자
+const CLIENT_ID = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("c" + Date.now() + Math.random().toString(36).slice(2));
 const sb = (window.supabase && SUPABASE_URL)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -705,7 +708,7 @@ async function syncNow(){
   try{
     const { error } = await sb.from("checklist_state").upsert({
       id: STATE_ROW_ID,
-      state: buildStatePayload(),
+      state: { ...buildStatePayload(), _client: CLIENT_ID },
       updated_at: new Date().toISOString()
     });
     if(error) throw error;
@@ -744,6 +747,9 @@ async function initSupabaseSync(){
     .on("postgres_changes",
       { event: "UPDATE", schema: "public", table: "checklist_state", filter: `id=eq.${STATE_ROW_ID}` },
       (payload) => {
+        // 방금 이 탭에서 보낸 저장이 그대로 되돌아온 것이면(Realtime 에코) 무시 —
+        // 안 그러면 클릭할 때마다 잠시 후 화면 전체가 다시 그려져서 버벅거림
+        if(payload.new && payload.new.state && payload.new.state._client === CLIENT_ID) return;
         // 지금 뭔가 입력 중이면(메모 작성, 항목 수정, 서류 추가 폼) 화면을 덮어쓰지 않고 다음 변경 때 반영
         const isEditingSomething = editingDocKey
           || document.querySelector(".memo-box.open")
