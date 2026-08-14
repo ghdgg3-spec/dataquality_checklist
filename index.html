@@ -48,6 +48,7 @@
     padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:700;
   }
   .today::before{content:"●";font-size:8px;}
+  .sync-status{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;color:var(--ink-soft);}
 
   .steplist{list-style:none;margin:22px 0 0;padding:0;position:relative;}
   .steplist::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:2px;background:var(--line);}
@@ -280,6 +281,7 @@
     <h1>업무구조도</h1>
     <p class="sub">의료데이터 품질 인증 및 AI 신뢰성ㆍ투명성 평가 방안 마련 연구</p>
     <div class="today">오늘 2026-08-13 · 기술협상 준비</div>
+    <div class="sync-status" id="syncStatus">🟡 연결 중…</div>
     <p class="sub" style="margin-top:14px;font-size:11px;">구성 방식 참고: 「그 많던 조달은 어떻게 했을까」(절차·법적근거·제출서류·유의사항 구조)</p>
     <ul class="steplist" id="steplist"></ul>
     <div class="legend">
@@ -289,8 +291,8 @@
     </div>
 
     <div class="persist-box">
-      <p class="persist-title">다른 사람과 공유할 때</p>
-      <p class="persist-desc">이 페이지는 서버 없이 브라우저 안에서만 동작해요. 아래 버튼을 누르면 지금까지 체크·수정·메모한 내용이 담긴 새 HTML 파일이 만들어지고, 그 파일을 열면 저장 시점 그대로 이어서 볼 수 있어요. 다만 실시간 동기화는 아니에요 — 서로 수정한 내용을 맞추려면, 최신 상태로 다시 저장한 파일을 주고받아야 해요(엑셀 파일처럼).</p>
+      <p class="persist-title">백업 파일로 저장</p>
+      <p class="persist-desc">이 페이지 링크에 접속한 사람은 체크·수정·메모한 내용이 실시간으로 서로에게 반영돼요(위 상태 표시가 🟢일 때). 아래 버튼은 혹시 인터넷이 안 되거나 접속이 끊겼을 때를 위한 백업용으로, 지금 상태를 담은 HTML 파일을 따로 저장해둘 수 있어요.</p>
       <button type="button" class="persist-btn" onclick="exportSnapshot()">⬇ 지금 상태로 파일 저장</button>
     </div>
   </aside>
@@ -305,10 +307,20 @@
   </main>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // snapshot the pristine page source at load time — this becomes the template we
 // re-embed the current state into when someone clicks "지금 상태로 파일 저장"
 const PRISTINE_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+// ---- Supabase 실시간 동기화 ----
+// anon(public) 키만 사용 — 브라우저에 노출돼도 되는 키이며, RLS 정책으로 접근 범위를 제한함
+const SUPABASE_URL = "https://gdtkwtootrfdogjqpfgv.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdkdGt3dG9vdHJmZG9nanFwZmd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY2ODIyNzcsImV4cCI6MjEwMjI1ODI3N30.DdFsaHp4kWD3WUjl9BAWCyvcbCnirUft7IqkGA-fmXE";
+const STATE_ROW_ID = "default";
+const sb = (window.supabase && SUPABASE_URL)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
 
 // must: "must" | "cond" | "opt"   (필수 / 해당시·조건 / 선택·참고)
 const STAGES = [
@@ -630,19 +642,122 @@ STAGES.forEach(s => { memoState[s.id] = {}; });
 const docOverrides = {};
 STAGES.forEach(s => { docOverrides[s.id] = {}; });
 
-// 이 파일을 열 때 안에 저장돼 있던 상태(직전에 누군가 "지금 상태로 파일 저장"한 내용)를 불러옴
-(function loadSavedState(){
+// saved-state 객체를 현재 메모리 상태에 병합 — 내보낸 파일을 열 때(offline)와
+// Supabase에서 상태를 불러올 때(online) 양쪽에서 재사용
+function applyState(saved){
+  if(!saved) return;
+  if(saved.customDocs) Object.keys(saved.customDocs).forEach(k => { if(customDocs[k]) customDocs[k] = saved.customDocs[k]; });
+  if(saved.customAsks) Object.keys(saved.customAsks).forEach(k => { if(customAsks[k]) customAsks[k] = saved.customAsks[k]; });
+  if(saved.checked) Object.keys(saved.checked).forEach(k => { if(checkedState[k]) checkedState[k] = new Set(saved.checked[k]); });
+  if(saved.memos) Object.keys(saved.memos).forEach(k => { if(memoState[k]) memoState[k] = saved.memos[k]; });
+  if(saved.docOverrides) Object.keys(saved.docOverrides).forEach(k => { if(docOverrides[k]) docOverrides[k] = saved.docOverrides[k]; });
+}
+
+function buildStatePayload(){
+  return {
+    customDocs, customAsks, docOverrides,
+    checked: Object.fromEntries(Object.entries(checkedState).map(([k,v]) => [k, Array.from(v)])),
+    memos: memoState
+  };
+}
+
+// 이 파일을 열 때 안에 저장돼 있던 상태(직전에 누군가 "지금 상태로 파일 저장"한 내용)를 우선 불러옴
+// — Supabase 연결 전까지 화면이 비어 보이지 않도록 하는 오프라인 폴백
+(function loadEmbeddedState(){
   try{
     const raw = document.getElementById("savedState").textContent.trim();
     if(!raw || raw === "{}") return;
-    const saved = JSON.parse(raw);
-    if(saved.customDocs) Object.keys(saved.customDocs).forEach(k => { if(customDocs[k]) customDocs[k] = saved.customDocs[k]; });
-    if(saved.customAsks) Object.keys(saved.customAsks).forEach(k => { if(customAsks[k]) customAsks[k] = saved.customAsks[k]; });
-    if(saved.checked) Object.keys(saved.checked).forEach(k => { if(checkedState[k]) checkedState[k] = new Set(saved.checked[k]); });
-    if(saved.memos) Object.keys(saved.memos).forEach(k => { if(memoState[k]) memoState[k] = saved.memos[k]; });
-    if(saved.docOverrides) Object.keys(saved.docOverrides).forEach(k => { if(docOverrides[k]) docOverrides[k] = saved.docOverrides[k]; });
+    applyState(JSON.parse(raw));
   }catch(e){ console.warn("저장된 상태를 불러오지 못했습니다:", e); }
 })();
+
+// ---- Supabase와 상태 동기화 ----
+let applyingRemote = false; // 원격에서 온 변경을 적용하는 동안, 그걸 다시 원격으로 저장하는 걸 방지
+let syncTimer = null;
+
+function setSyncStatus(state){
+  const el = document.getElementById("syncStatus");
+  if(!el) return;
+  const map = {
+    connecting: ["🟡", "연결 중…"],
+    synced: ["🟢", "실시간 동기화 중"],
+    saving: ["🟡", "저장 중…"],
+    offline: ["⚪", "오프라인 · 이 브라우저에만 저장됨"],
+    error: ["🔴", "동기화 오류 · 곧 다시 시도"]
+  };
+  const pair = map[state] || map.offline;
+  el.textContent = pair[0] + " " + pair[1];
+}
+
+function updateAllProgress(){
+  STAGES.forEach(s => updateProgress(s.id));
+}
+
+function scheduleSync(){
+  if(!sb || applyingRemote) return;
+  setSyncStatus("saving");
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, 500);
+}
+
+async function syncNow(){
+  if(!sb) return;
+  try{
+    const { error } = await sb.from("checklist_state").upsert({
+      id: STATE_ROW_ID,
+      state: buildStatePayload(),
+      updated_at: new Date().toISOString()
+    });
+    if(error) throw error;
+    setSyncStatus("synced");
+  }catch(e){
+    console.warn("Supabase 저장 실패:", e);
+    setSyncStatus("error");
+  }
+}
+
+async function initSupabaseSync(){
+  if(!sb){ setSyncStatus("offline"); return; }
+  setSyncStatus("connecting");
+  try{
+    const { data, error } = await sb
+      .from("checklist_state")
+      .select("state")
+      .eq("id", STATE_ROW_ID)
+      .maybeSingle();
+    if(error) throw error;
+    if(data && data.state){
+      applyState(data.state);
+    }else{
+      await syncNow(); // 테이블에 아직 행이 없으면 지금 상태로 최초 저장
+    }
+    if(currentStageId) selectStage(currentStageId);
+    updateAllProgress();
+    setSyncStatus("synced");
+  }catch(e){
+    console.warn("Supabase 초기 로드 실패, 이 브라우저에 저장된 내용으로 진행합니다:", e);
+    setSyncStatus("offline");
+    return;
+  }
+
+  sb.channel("checklist_state_changes")
+    .on("postgres_changes",
+      { event: "UPDATE", schema: "public", table: "checklist_state", filter: `id=eq.${STATE_ROW_ID}` },
+      (payload) => {
+        // 지금 뭔가 입력 중이면(메모 작성, 항목 수정, 서류 추가 폼) 화면을 덮어쓰지 않고 다음 변경 때 반영
+        const isEditingSomething = editingDocKey
+          || document.querySelector(".memo-box.open")
+          || document.querySelector('.add-form[style*="flex"]');
+        if(isEditingSomething) return;
+        applyingRemote = true;
+        applyState(payload.new.state);
+        if(currentStageId) selectStage(currentStageId);
+        updateAllProgress();
+        applyingRemote = false;
+        setSyncStatus("synced");
+      })
+    .subscribe();
+}
 
 function escapeHtml(str){
   return String(str || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -678,11 +793,13 @@ function saveMemo(stageId, key){
   if(!text){ delete memoState[stageId][key]; }
   else{ memoState[stageId][key] = text; }
   selectStage(stageId);
+  scheduleSync();
 }
 
 function deleteMemo(stageId, key){
   delete memoState[stageId][key];
   selectStage(stageId);
+  scheduleSync();
 }
 
 // ---- 서류 항목 직접 수정 (기본 제공 서류 포함) ----
@@ -708,6 +825,7 @@ function commitEditDoc(evt, stageId, key){
   }
   editingDocKey = null;
   selectStage(stageId);
+  scheduleSync();
 }
 
 function cancelEditDoc(evt, stageId){
@@ -882,6 +1000,7 @@ function commitAddDoc(){
   const note = document.getElementById("newDocNote").value.trim() || "직접 추가한 항목";
   customDocs[currentStageId].push({who, must, text, note});
   selectStage(currentStageId);
+  scheduleSync();
 }
 
 function commitAddAsk(){
@@ -891,15 +1010,18 @@ function commitAddAsk(){
   const type = document.getElementById("newAskType").value;
   customAsks[currentStageId].push({type, title, text});
   selectStage(currentStageId);
+  scheduleSync();
 }
 
 function removeDoc(stageId, i){
   customDocs[stageId].splice(i,1);
   selectStage(stageId);
+  scheduleSync();
 }
 function removeAsk(stageId, i){
   customAsks[stageId].splice(i,1);
   selectStage(stageId);
+  scheduleSync();
 }
 
 function renderLaws(laws){
@@ -1001,6 +1123,7 @@ function selectStage(id){
       else{ checkedState[id].delete(key); cb.closest(".check-item").classList.remove("checked"); }
       updateProgress(id);
       refreshLive();
+      scheduleSync();
     });
   });
   document.querySelectorAll('[data-remove-doc]').forEach(btn => {
@@ -1029,14 +1152,9 @@ function closePanel(){
 backdrop.addEventListener("click", closePanel);
 closebar.addEventListener("click", closePanel);
 
-// ---- 지금 상태를 통째로 새 HTML 파일로 저장 (엑셀 주고받듯 파일 하나로 공유) ----
+// ---- 지금 상태를 통째로 새 HTML 파일로도 백업 저장 (Supabase가 안 되는 상황을 위한 보조 수단) ----
 function exportSnapshot(){
-  const payload = {
-    savedAt: new Date().toISOString(),
-    customDocs, customAsks, docOverrides,
-    checked: Object.fromEntries(Object.entries(checkedState).map(([k,v]) => [k, Array.from(v)])),
-    memos: memoState
-  };
+  const payload = { savedAt: new Date().toISOString(), ...buildStatePayload() };
   const jsonText = JSON.stringify(payload).replace(/</g, "\\u003c"); // 스크립트 종료 태그 방지용 이스케이프
 
   const output = PRISTINE_HTML.replace(
@@ -1052,6 +1170,8 @@ function exportSnapshot(){
   a.click();
   a.remove();
 }
+
+initSupabaseSync();
 </script>
 </body>
 </html>
