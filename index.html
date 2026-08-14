@@ -118,9 +118,10 @@
   /* checklist */
   .checklist{display:flex;flex-direction:column;gap:7px;}
   .check-item{
-    display:flex;gap:11px;align-items:flex-start;padding:11px 12px;border-radius:9px;
+    display:flex;flex-direction:column;padding:11px 12px;border-radius:9px;
     background:var(--card);border:1px solid var(--line);transition:opacity .15s ease, background .15s ease;
   }
+  .check-item-row{display:flex;gap:11px;align-items:flex-start;}
   .check-item.checked{opacity:.52;background:#fbfbf8;}
   .check-item input[type=checkbox]{
     appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:0 0 auto;margin-top:1px;
@@ -162,6 +163,29 @@
   }
   .del-btn:hover{background:var(--warn-soft);color:var(--warn);}
   .del-btn.inline{margin-left:auto;}
+
+  /* item memo, like an excel cell comment: small icon toggles a note box, dot shows it's non-empty */
+  .memo-btn{
+    flex:0 0 auto;position:relative;width:24px;height:24px;border-radius:6px;border:none;background:transparent;
+    color:var(--ink-faint);font-size:13px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .memo-btn:hover{background:var(--now-soft);color:var(--now);}
+  .memo-btn.has-memo{color:var(--now);}
+  .memo-btn.has-memo::after{
+    content:"";position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;
+    background:var(--now);border:1.5px solid var(--card);
+  }
+  .ask-card .memo-btn{margin-left:auto;}
+  .memo-box{display:none;margin-top:9px;padding:10px 11px;border-radius:9px;background:#fffaf1;border:1px dashed #eccba3;}
+  .memo-box.open{display:block;}
+  .memo-box .memo-meta{font-size:10.5px;color:var(--ink-faint);margin-bottom:6px;}
+  .memo-box input, .memo-box textarea{
+    width:100%;box-sizing:border-box;font-family:inherit;font-size:12px;padding:7px 9px;border:1px solid var(--line);
+    border-radius:7px;background:#fff;color:var(--ink);margin-bottom:6px;
+  }
+  .memo-box textarea{min-height:52px;resize:vertical;}
+  .memo-box .add-actions{margin-bottom:0;}
+  .memo-author{font-size:11px;color:var(--ink-soft);margin:2px 0 6px;font-weight:700;}
 
   .add-row{margin-top:2px;}
   .add-btn{
@@ -585,6 +609,11 @@ STAGES.forEach(s => { customDocs[s.id] = []; customAsks[s.id] = []; });
 const checkedState = {};
 STAGES.forEach(s => { checkedState[s.id] = new Set(); });
 
+// memo store (엑셀 셀 메모 같은 기능): { stageId: { itemKey: {author, text} } }
+// 서류 항목 키 = "d0".."c0"..(위와 동일), 요청·확인사항 키 = "a0","a1"...(기본) / "ac0","ac1"...(직접 추가)
+const memoState = {};
+STAGES.forEach(s => { memoState[s.id] = {}; });
+
 // 이 파일을 열 때 안에 저장돼 있던 상태(직전에 누군가 "지금 상태로 파일 저장"한 내용)를 불러옴
 (function loadSavedState(){
   try{
@@ -594,8 +623,52 @@ STAGES.forEach(s => { checkedState[s.id] = new Set(); });
     if(saved.customDocs) Object.keys(saved.customDocs).forEach(k => { if(customDocs[k]) customDocs[k] = saved.customDocs[k]; });
     if(saved.customAsks) Object.keys(saved.customAsks).forEach(k => { if(customAsks[k]) customAsks[k] = saved.customAsks[k]; });
     if(saved.checked) Object.keys(saved.checked).forEach(k => { if(checkedState[k]) checkedState[k] = new Set(saved.checked[k]); });
+    if(saved.memos) Object.keys(saved.memos).forEach(k => { if(memoState[k]) memoState[k] = saved.memos[k]; });
   }catch(e){ console.warn("저장된 상태를 불러오지 못했습니다:", e); }
 })();
+
+function escapeHtml(str){
+  return String(str || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function hasMemo(stageId, key){
+  const m = memoState[stageId] && memoState[stageId][key];
+  return !!(m && m.text);
+}
+
+function memoWidgetHtml(stageId, key){
+  const m = (memoState[stageId] && memoState[stageId][key]) || {author:"", text:""};
+  return `
+    <div class="memo-box" id="memoBox-${key}" onclick="event.stopPropagation()">
+      <div class="memo-meta">메모 남기기 · 놓친 부분이나 확인이 필요한 내용을 적어주세요</div>
+      <input type="text" id="memoAuthor-${key}" placeholder="이름 (예: 김대리)" value="${escapeHtml(m.author)}">
+      <textarea id="memoText-${key}" placeholder="메모 내용">${escapeHtml(m.text)}</textarea>
+      <div class="add-actions">
+        <button type="button" class="save-btn" onclick="saveMemo('${stageId}','${key}')">메모 저장</button>
+        ${m.text ? `<button type="button" class="cancel-btn" onclick="deleteMemo('${stageId}','${key}')">메모 삭제</button>` : ``}
+      </div>
+    </div>`;
+}
+
+function toggleMemoBox(evt, key){
+  if(evt) evt.stopPropagation();
+  const el = document.getElementById("memoBox-" + key);
+  if(!el) return;
+  el.classList.toggle("open");
+}
+
+function saveMemo(stageId, key){
+  const author = document.getElementById("memoAuthor-" + key).value.trim();
+  const text = document.getElementById("memoText-" + key).value.trim();
+  if(!text){ delete memoState[stageId][key]; }
+  else{ memoState[stageId][key] = {author, text}; }
+  selectStage(stageId);
+}
+
+function deleteMemo(stageId, key){
+  delete memoState[stageId][key];
+  selectStage(stageId);
+}
 
 function totalDocCount(s){ return s.docs.length + customDocs[s.id].length; }
 
@@ -641,7 +714,7 @@ function renderDocs(s){
     if(!items.length) return "";
     return `<div class="doc-group">
       <div class="doc-group-head ${key}"><span class="lane-dot"></span><h4>${laneLabel[key]} · ${items.length}건</h4></div>
-      <div class="checklist">${items.map(docItemHtml).join("")}</div>
+      <div class="checklist">${items.map(d => docItemHtml(d, s.id)).join("")}</div>
     </div>`;
   };
 
@@ -649,7 +722,7 @@ function renderDocs(s){
   const customHtml = `<div class="doc-group">
     <div class="doc-group-head custom"><span class="lane-dot"></span><h4>직접 추가한 항목 · ${custom.length}건</h4></div>
     <div class="checklist" id="customDocList">
-      ${custom.map((d,i) => docItemHtml({...d, key:"c"+i, custom:true})).join("")}
+      ${custom.map((d,i) => docItemHtml({...d, key:"c"+i, custom:true}, s.id)).join("")}
     </div>
     ${addRowHtml("doc")}
   </div>`;
@@ -664,20 +737,26 @@ function renderDocs(s){
   </div>`;
 }
 
-function docItemHtml(d){
+function docItemHtml(d, stageId){
+  const key = d.key;
   return `
-    <label class="check-item" data-key="${d.key}">
-      <input type="checkbox" data-key="${d.key}">
-      <div class="body">
-        <div class="row1">
-          <span class="badge ${d.must}">${mustLabel[d.must]}</span>
-          <span class="doc-text">${d.text}</span>
-          <span class="who-tag">${d.who}</span>
-          ${d.custom ? `<span class="badge custom-badge">직접 추가</span>` : ``}
+    <label class="check-item" data-key="${key}">
+      <div class="check-item-row">
+        <input type="checkbox" data-key="${key}">
+        <div class="body">
+          <div class="row1">
+            <span class="badge ${d.must}">${mustLabel[d.must]}</span>
+            <span class="doc-text">${d.text}</span>
+            <span class="who-tag">${d.who}</span>
+            ${d.custom ? `<span class="badge custom-badge">직접 추가</span>` : ``}
+          </div>
+          <div class="note">${d.note}</div>
+          ${hasMemo(stageId, key) ? `<div class="memo-author">💬 ${escapeHtml(memoState[stageId][key].author || "메모")}: ${escapeHtml(memoState[stageId][key].text)}</div>` : ``}
         </div>
-        <div class="note">${d.note}</div>
+        <button type="button" class="memo-btn ${hasMemo(stageId, key) ? 'has-memo' : ''}" onclick="toggleMemoBox(event,'${key}')" title="메모 남기기">💬</button>
+        ${d.custom ? `<button type="button" class="del-btn" data-remove-doc="${key.slice(1)}" title="삭제">×</button>` : ``}
       </div>
-      ${d.custom ? `<button type="button" class="del-btn" data-remove-doc="${d.key.slice(1)}" title="삭제">×</button>` : ``}
+      ${memoWidgetHtml(stageId, key)}
     </label>`;
 }
 
@@ -762,30 +841,37 @@ function renderLaws(laws){
 }
 
 function renderMeta(s){
+  const memoCount = Object.keys(memoState[s.id]).length;
   return `<div class="meta-strip">
     <div class="meta-item"><b>${s.docs.length}</b><span>필요 서류</span></div>
     <div class="meta-item"><b>${s.asks.length}</b><span>요청·확인사항</span></div>
     <div class="meta-item"><b>${s.laws ? s.laws.length : 0}</b><span>법적 근거</span></div>
     <div class="meta-item"><b>${s.examples.length}</b><span>기안문 예시</span></div>
+    <div class="meta-item"><b>${memoCount}</b><span>메모</span></div>
   </div>`;
+}
+
+function askCardHtml(a, key, stageId, isCustom, customIndex){
+  return `
+    <div class="ask-card ${a.type === 'warn' ? 'warn' : ''} ${isCustom ? 'is-custom' : ''}">
+      <div class="ask-title">
+        ${a.title}
+        ${isCustom ? `<span class="badge custom-badge">직접 추가</span>` : ``}
+        <button type="button" class="memo-btn ${hasMemo(stageId, key) ? 'has-memo' : ''}" onclick="toggleMemoBox(event,'${key}')" title="메모 남기기">💬</button>
+        ${isCustom ? `<button type="button" class="del-btn inline" onclick="removeAsk('${stageId}',${customIndex})" title="삭제">×</button>` : ``}
+      </div>
+      <p>${a.text}</p>
+      ${hasMemo(stageId, key) ? `<div class="memo-author">💬 ${escapeHtml(memoState[stageId][key].author || "메모")}: ${escapeHtml(memoState[stageId][key].text)}</div>` : ``}
+      ${memoWidgetHtml(stageId, key)}
+    </div>`;
 }
 
 function renderAsks(asks, stageId){
   const custom = customAsks[stageId];
   return `<div class="section">
     <p class="section-title">요청 · 확인해야 할 것</p>
-    ${asks.map(a => `
-      <div class="ask-card ${a.type === 'warn' ? 'warn' : ''}">
-        <div class="ask-title">${a.title}</div>
-        <p>${a.text}</p>
-      </div>`).join("")}
-    ${custom.map((a,i) => `
-      <div class="ask-card ${a.type === 'warn' ? 'warn' : ''} is-custom">
-        <div class="ask-title">${a.title}<span class="badge custom-badge">직접 추가</span>
-          <button type="button" class="del-btn inline" onclick="removeAsk('${stageId}',${i})" title="삭제">×</button>
-        </div>
-        <p>${a.text}</p>
-      </div>`).join("")}
+    ${asks.map((a,i) => askCardHtml(a, "a"+i, stageId, false)).join("")}
+    ${custom.map((a,i) => askCardHtml(a, "ac"+i, stageId, true, i)).join("")}
     ${addRowHtml("ask")}
   </div>`;
 }
@@ -875,7 +961,8 @@ function exportSnapshot(){
   const payload = {
     savedAt: new Date().toISOString(),
     customDocs, customAsks,
-    checked: Object.fromEntries(Object.entries(checkedState).map(([k,v]) => [k, Array.from(v)]))
+    checked: Object.fromEntries(Object.entries(checkedState).map(([k,v]) => [k, Array.from(v)])),
+    memos: memoState
   };
   const jsonText = JSON.stringify(payload).replace(/</g, "\\u003c"); // 스크립트 종료 태그 방지용 이스케이프
 
