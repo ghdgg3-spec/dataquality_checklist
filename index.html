@@ -645,6 +645,15 @@ STAGES.forEach(s => { memoState[s.id] = {}; });
 const docOverrides = {};
 STAGES.forEach(s => { docOverrides[s.id] = {}; });
 
+// 단계 자체의 일정 문구·진행상태 수정 내용: { stageId: {when, status} }
+const stageOverrides = {};
+STAGES.forEach(s => { stageOverrides[s.id] = {}; });
+
+function effectiveStage(s){
+  const o = stageOverrides[s.id];
+  return (o && (o.when !== undefined || o.status !== undefined)) ? {...s, ...o} : s;
+}
+
 // saved-state 객체를 현재 메모리 상태에 병합 — 내보낸 파일을 열 때(offline)와
 // Supabase에서 상태를 불러올 때(online) 양쪽에서 재사용
 function applyState(saved){
@@ -654,11 +663,12 @@ function applyState(saved){
   if(saved.checked) Object.keys(saved.checked).forEach(k => { if(checkedState[k]) checkedState[k] = new Set(saved.checked[k]); });
   if(saved.memos) Object.keys(saved.memos).forEach(k => { if(memoState[k]) memoState[k] = saved.memos[k]; });
   if(saved.docOverrides) Object.keys(saved.docOverrides).forEach(k => { if(docOverrides[k]) docOverrides[k] = saved.docOverrides[k]; });
+  if(saved.stageOverrides) Object.keys(saved.stageOverrides).forEach(k => { if(stageOverrides[k]) stageOverrides[k] = saved.stageOverrides[k]; });
 }
 
 function buildStatePayload(){
   return {
-    customDocs, customAsks, docOverrides,
+    customDocs, customAsks, docOverrides, stageOverrides,
     checked: Object.fromEntries(Object.entries(checkedState).map(([k,v]) => [k, Array.from(v)])),
     memos: memoState
   };
@@ -694,6 +704,8 @@ function setSyncStatus(state){
 
 function updateAllProgress(){
   STAGES.forEach(s => updateProgress(s.id));
+  refreshStepList();
+  updateTodayBadge();
 }
 
 function scheduleSync(){
@@ -840,6 +852,34 @@ function cancelEditDoc(evt, stageId){
   selectStage(stageId);
 }
 
+// ---- 단계 일정 문구 · 진행상태 직접 수정 ----
+let editingStage = false;
+
+function toggleEditStage(evt, stageId){
+  if(evt) evt.stopPropagation();
+  editingStage = !editingStage;
+  selectStage(stageId);
+}
+
+function commitEditStage(evt, stageId){
+  if(evt) evt.stopPropagation();
+  const when = document.getElementById("editStageWhen").value.trim();
+  if(!when) return;
+  const status = document.getElementById("editStageStatus").value;
+  stageOverrides[stageId] = { when, status };
+  editingStage = false;
+  selectStage(stageId);
+  refreshStepList();
+  updateTodayBadge();
+  scheduleSync();
+}
+
+function cancelEditStage(evt, stageId){
+  if(evt) evt.stopPropagation();
+  editingStage = false;
+  selectStage(stageId);
+}
+
 function totalDocCount(s){ return s.docs.length + customDocs[s.id].length; }
 
 STAGES.forEach(s => {
@@ -856,6 +896,23 @@ STAGES.forEach(s => {
   li.addEventListener("click", () => selectStage(s.id));
   steplist.appendChild(li);
 });
+
+// 이 파일을 열 때 안에 담겨 있던 일정·상태 수정 내용을 왼쪽 목록에도 즉시 반영
+refreshStepList();
+
+// 왼쪽 목록의 일정 문구·진행상태 점 색을 stageOverrides 기준으로 다시 반영
+// (li 자체는 새로 만들지 않아 클릭 이벤트가 유지됨)
+function refreshStepList(){
+  STAGES.forEach(s => {
+    const es = effectiveStage(s);
+    const li = document.querySelector(`.step[data-id="${s.id}"]`);
+    if(!li) return;
+    li.classList.remove("done", "now", "wait");
+    li.classList.add(es.status);
+    const whenEl = li.querySelector(".step-when");
+    if(whenEl) whenEl.textContent = es.when;
+  });
+}
 
 function updateProgress(stageId){
   const s = STAGES.find(x => x.id === stageId);
@@ -1087,10 +1144,10 @@ function renderExamples(examples){
 }
 
 function selectStage(id){
-  if(currentStageId !== id) editingDocKey = null;
+  if(currentStageId !== id){ editingDocKey = null; editingStage = false; }
   currentStageId = id;
   const idx = STAGES.findIndex(s => s.id === id);
-  const s = STAGES[idx];
+  const s = effectiveStage(STAGES[idx]);
   document.querySelectorAll(".step").forEach(el => el.classList.remove("active"));
   document.querySelector(`.step[data-id="${id}"]`).classList.add("active");
 
@@ -1101,7 +1158,22 @@ function selectStage(id){
     <div class="detail-head">
       <span class="status-pill ${s.status}">${statusLabel[s.status]}</span>
       <h2>${s.num} · ${s.title}</h2>
-      <p class="when">${s.when}</p>
+      ${editingStage ? `
+        <div class="doc-edit-form" onclick="event.stopPropagation()">
+          <select id="editStageStatus">
+            <option value="done" ${s.status==='done'?'selected':''}>완료</option>
+            <option value="now" ${s.status==='now'?'selected':''}>진행중 · 임박</option>
+            <option value="wait" ${s.status==='wait'?'selected':''}>예정 · 대기</option>
+          </select>
+          <input type="text" id="editStageWhen" placeholder="일정 문구 (예: 예정 · 8월 하순)" value="${escapeHtml(s.when)}">
+          <div class="add-actions">
+            <button type="button" class="save-btn" onclick="commitEditStage(event,'${id}')">저장</button>
+            <button type="button" class="cancel-btn" onclick="cancelEditStage(event,'${id}')">취소</button>
+          </div>
+        </div>
+      ` : `
+        <p class="when">${s.when} <button type="button" class="edit-btn" onclick="toggleEditStage(event,'${id}')" title="일정·상태 수정">✎</button></p>
+      `}
       <p class="lede">${s.lede}</p>
       ${renderMeta(s)}
     </div>
@@ -1177,16 +1249,17 @@ function exportSnapshot(){
   a.remove();
 }
 
-(function updateTodayBadge(){
+function updateTodayBadge(){
   const el = document.getElementById("todayLabel");
   if(!el) return;
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
-  const nowStage = STAGES.find(s => s.status === "now");
+  const nowStage = STAGES.find(s => effectiveStage(s).status === "now");
   el.textContent = `오늘 ${y}-${m}-${d}` + (nowStage ? ` · ${nowStage.title}` : "");
-})();
+}
+updateTodayBadge();
 
 initSupabaseSync();
 </script>
