@@ -280,7 +280,7 @@
     <div class="eyebrow">학술연구용역 계약</div>
     <h1>업무구조도</h1>
     <p class="sub">의료데이터 품질 인증 및 AI 신뢰성ㆍ투명성 평가 방안 마련 연구</p>
-    <div class="today">오늘 2026-08-13 · 기술협상 준비</div>
+    <div class="today" id="todayLabel">오늘 · 기술협상 준비</div>
     <div class="sync-status" id="syncStatus">🟡 연결 중…</div>
     <p class="sub" style="margin-top:14px;font-size:11px;">구성 방식 참고: 「그 많던 조달은 어떻게 했을까」(절차·법적근거·제출서류·유의사항 구조)</p>
     <ul class="steplist" id="steplist"></ul>
@@ -1176,6 +1176,17 @@ function exportSnapshot(){
   a.click();
   a.remove();
 }
+
+(function updateTodayBadge(){
+  const el = document.getElementById("todayLabel");
+  if(!el) return;
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  const nowStage = STAGES.find(s => s.status === "now");
+  el.textContent = `오늘 ${y}-${m}-${d}` + (nowStage ? ` · ${nowStage.title}` : "");
+})();
 
 initSupabaseSync();
 </script>
