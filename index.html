@@ -1150,8 +1150,9 @@ function renderLaws(laws){
 
 function renderMeta(s){
   const memoCount = Object.keys(memoState[s.id]).length;
+  const docCount = s.docs.reduce((sum, d) => sum + 1 + (d.subs ? d.subs.length : 0), 0);
   return `<div class="meta-strip">
-    <div class="meta-item"><b>${s.docs.length}</b><span>필요 서류</span></div>
+    <div class="meta-item"><b>${docCount}</b><span>필요 서류</span></div>
     <div class="meta-item"><b>${s.asks.length}</b><span>요청·확인사항</span></div>
     <div class="meta-item"><b>${s.laws ? s.laws.length : 0}</b><span>법적 근거</span></div>
     <div class="meta-item"><b>${s.examples.length}</b><span>기안문 예시</span></div>
